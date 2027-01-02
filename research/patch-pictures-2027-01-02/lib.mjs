@@ -48,6 +48,7 @@ function shell() {
   return join(at, dir, 'chrome-headless-shell-win64', 'chrome-headless-shell.exe');
 }
 let browser = null;
+export const browserOf = async () => (browser ??= await chromium.launch({ executablePath: shell(), args: ['--hide-scrollbars', '--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'] }));
 export const closeAll = async () => { await browser?.close(); browser = null; };
 
 // --- A board file --------------------------------------------------------------
@@ -72,7 +73,7 @@ export const TUNE = (x, y, w = 270) => F('audio', join(SRC, 'made', 'tune.wav'),
 export const MODEL = (name, x, y, w = 250) => F('model', join(SRC, 'made', `${name}.ply`), `${name}.ply`, x, y, w, w, 'model/ply');
 export const VIDEO = (name, x, y, w = 420) => F('video', join(SRC, 'clips', `${name}.webm`), `${name[0].toUpperCase()}${name.slice(1)}.webm`, x, y, w, w * 9 / 16, 'video/webm', { duration: 8 });
 
-export async function pack({ title = 'By the sea', items, joins = [], look, settings = {}, extra = {} }) {
+export async function pack({ title = 'By the sea', items, joins = [], look, settings = {}, extra = {}, manifest = {} }) {
   const entries = new Map(), out = [];
   let z = 0;
   for (const c of items) {
@@ -101,7 +102,7 @@ export async function pack({ title = 'By the sea', items, joins = [], look, sett
   };
   const zip = await writeZip([
     ['mimetype', Buffer.from('application/vnd.mbrd+zip')],
-    ['manifest.json', Buffer.from(JSON.stringify({ format: 'mbrd', version: 1, app: 'mbrd', created: now, modified: now, title, requires: [] }))],
+    ['manifest.json', Buffer.from(JSON.stringify({ format: 'mbrd', version: 1, app: 'mbrd', created: now, modified: now, title, requires: [], ...manifest }))],
     ['board.json', Buffer.from(JSON.stringify(board))], ...entries,
   ].map(([name, data]) => ({ name, data, compress: false })));
   return Buffer.from(await zip.arrayBuffer());
@@ -114,7 +115,7 @@ export async function pack({ title = 'By the sea', items, joins = [], look, sett
  * 390 by 844 screen with touch. `prefs` go into localStorage before the app starts.
  */
 export async function open(n, { w = 1280, h = 800, scale = 2, whimsy = 1, look = {}, phone = false, dark = false, prefs = {}, path = '/', timeline = false } = {}) {
-  browser ??= await chromium.launch({ executablePath: shell(), args: ['--hide-scrollbars', '--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'] });
+  await browserOf();
   const server = await serve(n);
   const ctx = await browser.newContext({
     viewport: phone ? { width: 390, height: 844 } : { width: w, height: h }, deviceScaleFactor: phone ? 3 : scale,
@@ -133,6 +134,17 @@ export async function open(n, { w = 1280, h = 800, scale = 2, whimsy = 1, look =
   }
   await s.rest(700);
   return s;
+}
+
+/** App.shot() for any page. */
+export async function shotOf(page, name, { x, y, w } = {}) {
+  const size = page.viewportSize();
+  w = Math.min(w ?? size.width, size.width, size.height * 1.6);
+  const h = w / 1.6;
+  const left = Math.max(0, Math.min(size.width - w, (x ?? size.width / 2) - w / 2));
+  const top = Math.max(0, Math.min(size.height - h, (y ?? size.height / 2) - h / 2));
+  const png = await page.screenshot({ clip: { x: left, y: top, width: w, height: h } });
+  await sharp(png).resize(880, 550, { fit: 'cover' }).webp({ quality: 86 }).toFile(join(OUT, `${name}.webp`));
 }
 
 class App {
@@ -199,17 +211,13 @@ class App {
    * A picture 880 by 550. `at` is its middle and `w` its width, in the page's pixels; without
    * them the whole window. `name` is the file's.
    */
-  async shot(name, { x, y, w } = {}) {
-    const size = this.page.viewportSize();
-    w = Math.min(w ?? size.width, size.width, size.height * 1.6);
-    const h = w / 1.6;
-    const left = Math.max(0, Math.min(size.width - w, (x ?? size.width / 2) - w / 2));
-    const top = Math.max(0, Math.min(size.height - h, (y ?? size.height / 2) - h / 2));
-    const png = await this.page.screenshot({ clip: { x: left, y: top, width: w, height: h } });
-    await sharp(png).resize(880, 550, { fit: 'cover' }).webp({ quality: 86 }).toFile(join(OUT, `${name}.webp`));
-  }
+  shot(name, at) { return shotOf(this.page, name, at); }
   /** The whole window as it is, to find things in. */
   async peek(name = 'peek') { const to = `J:/cache/temp/peek/${this.n}-${name}.png`; mkdirSync(dirname(to), { recursive: true }); await this.page.screenshot({ path: to, scale: 'css' }); return to; }
+  /** The whole phone screen in full detail, for strips(). */
+  async tall(name) { const to = `J:/cache/temp/peek/${this.n}-${name}-tall.png`; await this.page.screenshot({ path: to }); return to; }
+  /** Every animation stopped where it is, so that a picture can be taken half way through one. */
+  async freeze(at) { await this.page.evaluate(at => { for (const a of document.getAnimations()) { a.pause(); if (at != null) a.currentTime = at * (a.effect.getComputedTiming().endTime || 0); } }, at); }
   async close() { await this.ctx.close(); this.server.closeAllConnections(); this.server.close(); }
 }
 
@@ -244,8 +252,8 @@ export function STL(name, x, y, w = 230) {
 }
 
 /** Pictures side by side in one, each cut to an equal strip: the same place in several looks. */
-export async function strips(name, files) {
+export async function strips(name, files, position = 'centre') {
   const gap = 6, w = Math.floor((880 - gap * (files.length - 1)) / files.length);
-  const parts = await Promise.all(files.map(async (f, i) => ({ input: await sharp(f).resize(w, 550, { fit: 'cover' }).toBuffer(), left: i * (w + gap), top: 0 })));
+  const parts = await Promise.all(files.map(async (f, i) => ({ input: await sharp(f).resize(w, 550, { fit: 'cover', position }).toBuffer(), left: i * (w + gap), top: 0 })));
   await sharp({ create: { width: 880, height: 550, channels: 3, background: '#ffffff' } }).composite(parts).webp({ quality: 86 }).toFile(join(OUT, `${name}.webp`));
 }

@@ -69,6 +69,8 @@ body::before {
   overflow: clip;
   pointer-events: none;
 }
+/* Flowers and paper texture are for Full only; patch.js then lays no flowers. */
+:root:is([data-quality="light"], [data-quality="balanced"]) .pn-flowers { display: none; }
 /* The flowers scroll slower than the page, the paper under them slower
    still. patch.js moves both where there is no scroll() timeline, which is Firefox. */
 .pn-grain { --slower: .51; }

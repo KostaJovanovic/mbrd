@@ -137,7 +137,7 @@ fixes last, and more than two of them behind one more row. Older groups are
 folded by month.
 
 **A highlight can have a picture:** an indented line under the bullet,
-`![what it shows](file.webp)`, with the file in `web/assets/img/`, 880 by 550.
+`![what it shows](file.avif)`, with the file in `web/assets/img/`, 576 by 360.
 
 **Bold the thing each bullet is about.** The feature, the format or the part of
 the app that changed goes in `**bold**` at the front, so a reader skimming the
@@ -208,8 +208,8 @@ back to the board.
 ## Releases
 
 ## Call your friends.
-commits: 1105 - 1136
-date: 30 - 31 December 2026
+commits: 1105 - 1172
+date: 30 December 2026 - 1 January 2027
 letters: v1.1
 
 Work on one board together, live, with no account. The board stays on the machine
@@ -217,13 +217,13 @@ of whoever hosts it.
 
 - [new] **Several people on one board at once,** each with a cursor in their own
   colour. Press `Collaborate` in the sidebar, then `Host this board`.
-  ![A board of flowers with the cursor and the selection of somebody called Ana](patch-together.webp)
+  ![A board of flowers with the cursor and the selection of somebody called Ana](patch-together.avif)
 - [new] **Nobody comes in without you.** Send a link or a short code, then press
   `Allow` for each person.
-  ![Two people waiting to join, each with Deny and Allow](patch-allow.webp)
+  ![The card at the top right with somebody waiting to join, Deny and Allow](patch-allow.avif)
 - [new] **Type in one note or document together,** and see where everybody is
   writing.
-  ![A note with the places of Ana and Marko marked in it](patch-typing.webp)
+  ![A note with the places of Ana and Marko marked in it](patch-typing.avif)
 - [new] **Your files go straight to your friends,** and never through a server of
   ours.
 - [new] **Comments,** pinned to a card or a place, are saved with the board. They
@@ -232,13 +232,17 @@ of whoever hosts it.
 more:
 
 ### Hosting and joining
+- [new] **Everything about working together is in one pop-up.** `Collaborate` has
+  the code, the links, and everybody here circling the board's title.
+- [new] **Whoever wants to join slides in at the top right** for five seconds, then
+  waits in `Collaborate`.
 - [new] **There are two links:** one to edit, and one only to look. `New link` ends
   the old ones.
 - [new] **`Join with a code` takes eight letters and numbers.** The code is new each
   time you host.
 - [new] **A link opens in the browser,** or in the Windows and Android apps.
-- [new] **Somebody you let in once comes back without asking.** `Remove` beside a
-  name takes them off.
+- [new] **Somebody you let in once comes back without asking.** To take
+  somebody off, pick them in `Collaborate` and press `Remove`.
 - [new] **Everybody can go into the boards inside the board,** each on their own.
 - **Others are on the board only while you host it.** mbrd asks before you open
   another board or do anything else that would put them off.
@@ -252,12 +256,25 @@ more:
 - [new] **The drawer says who binned a card.** A small (!) on it means somebody
   binned one of yours.
 - [new] **Everybody can add files.** One over 50 MB waits for the host to allow it.
-- [new] **Chat while you work.** It is gone when hosting stops.
+- [new] **Chat while you work.** Its button counts what you have not read. The chat
+  is gone when hosting stops.
 - [new] **`Keep a copy` makes the board one of your own** when you are a guest.
 - **A document near 1 MB or larger** is written in by one person at a time.
 - **The Timeline cannot be moved while you host.**
 
+### Colours and stickers
+- [new] **Colour swatches are redrawn for each `Whimsy` level:** a stroke of paint, a
+  card full of colour, or a huge number.
+- [new] **Double-click a swatch to copy its colour** as HEX, RGB, HSL, HSB, CMYK or
+  OKLCH, or to change it.
+- [new] **The drawer and the stickers match the other panels,** with each thing on a
+  tile of its own.
+
 ### Around the app
+- [new] **`Open` shows all your boards,** with a search at the top. Files, the boards
+  folder and the cloud are at its foot.
+- [new] **`Find old boards` works on the website too,** and brings over what this
+  browser kept at the old address.
 - [new] **mbrd has moved to `mbrd.app`.** The old address offers to bring your
   boards over.
 - [new] **`Cloud` in the sidebar holds all your cloud accounts,** where `Sync`
@@ -266,7 +283,19 @@ more:
   `Details…` in each board's menu.
 - [new] **The portable app also lists the boards on the computer.** One button
   copies a board either way.
-- [new] **Menus are easier to press on a phone,** with bigger rows, words and icons.
+- [new] **These notes have pictures** of mbrd as it was at each release, back to its
+  first day.
+- [new] **The privacy page lists every open source licence** mbrd relies on.
+- **`Add font` has a row of its own** in the sidebar.
+- **Flowers and paper lie behind these notes and the privacy page** only with
+  `Quality` at Full.
+
+### Phone
+- [new] **Swipe across the sidebar** to go between `Board`, `Look` and `Settings`.
+- [new] **Menus are easier to press,** with bigger rows, words and icons.
+- [new] **Nearly every sticker is in view at once.**
+- [fix] **A slider stays whole on the screen** while you drag it.
+- [fix] **`Open folder` on Android no longer asks for a permission** it cannot give.
 
 ## And then, there was something.
 commits: 800 - 1104
@@ -278,13 +307,13 @@ and Android apps. Your own photos and words can decorate the board.
 
 - [new] **A calmer look.** Boards start in plain grey, then take their colours from
   your photos once there are three.
-  ![A grey board of photos, notes, a sound, a palette and a 3D lamp](patch-look.webp)
+  ![A grey board of photos, notes, a sound, a palette and a 3D lamp](patch-look.avif)
 - [new] **Wallpapers made of real photographs:** 78 flowers, feathers, leaves and
   stones, or pictures of your own.
-  ![A pale green board of flower photos with large crystals at both sides](patch-wallpaper.webp)
+  ![A pale green board of flower photos with large crystals at both sides](patch-wallpaper.avif)
 - [new] **Turn your words into a collage** of flowers, leaves and stones. Put it on
   the board or save it as a picture.
-  ![The word flowers, each letter filled with small flowers](patch-collage.webp)
+  ![The word flowers, each letter filled with small flowers](patch-collage.avif)
 - [new] **Google Drive works in the apps.** Keep every board in sync, and edits from
   two devices are put together.
 - [new] **The Android app fills the whole screen,** behind the clock and the camera,
@@ -499,8 +528,10 @@ date: 8 November 2026
   away.**
 - [new] **Copy, Paste, Open and Tags are a row of icons at the top,** always in
   the same places.
+  ![The short menu on a photo, with a row of icons at its top](patch-798-short.avif)
 - [new] **`More options` turns to the full menu,** and `Shift` with a
   right-click goes straight there.
+  ![The full menu on the same photo](patch-798-more.avif)
 - [fix] **Cut and paste moves a card without leaving a copy in the bin.**
 - [fix] **A board card's picture fills its window** when you leave that board.
 - [fix] **The path back from a board inside a board fades out** under the
@@ -538,6 +569,7 @@ date: 30 October 2026
   flashing the board.**
 - [fix] **The phone's panel stays see-through while you drag a slider,** until
   your finger lifts.
+  ![The Whimsy slider on a phone, with the board in sight behind it while it is dragged](patch-792-slider.avif)
 
 ## Belt and Braces
 commits: 781 - 790
@@ -551,6 +583,7 @@ turned away plainly, and four file types draw as they should.
 - [fix] **A backup opened from `Earlier versions` stays a backup** when you edit
   it.
 - [fix] **A broken 3D model or cover picture says it is broken.**
+  ![A 3D shell beside a card that says the file is not a glTF file](patch-790-broken.avif)
 - [fix] **`Stop syncing` stops,** even while an upload is under way.
 
 more:
@@ -570,6 +603,7 @@ more:
 - [fix] **IGES arcs and nested AMF models are drawn properly.**
 - [fix] **Cover art is found in more MP3s.**
 - [fix] **Each spreadsheet sheet shows under its own tab's name,** in order.
+  ![A spreadsheet open in the viewer, with the sheets Cabin and Food](patch-790-sheet.avif)
 
 ### The desktop app and syncing
 - [fix] **Two settings saved at the same moment both stay readable.**
@@ -582,6 +616,7 @@ date: 27 October 2026
 - **Each palette opens with a wallpaper piece of its own.**
 - [new] **Every palette starts on its own piece, in its own colours:** Papyrus
   the anthurium, Absinthe the monstera, Orca the sea holly.
+  ![The same board in Papyrus with flowers, Absinthe with monstera leaves and Orca with sea holly](patch-780-palettes.avif)
 - [new] **`Black and white shadows` in Settings > Debug** makes shadows black on
   a light sheet and white on a dark one.
 
@@ -593,6 +628,7 @@ date: 23 October 2026
 - [new] **`Colour the board to match` in Settings > Debug** puts the board in
   the colours of a wallpaper piece you pick, and back again.
 - [fix] **A hint card's dashed edge keeps its width** when a zoom ends.
+  ![A new board with its three dashed hint cards and the whimsy dial](patch-778-hints.avif)
 - [fix] **The title card and the whimsy dial keep a faint outline** at Light
   quality or with shadows off.
 
@@ -603,6 +639,7 @@ date: 21 October 2026
 - **No wallpaper on a phone-shaped window.**
 - [fix] **A window shaped like a phone, either way up, draws no wallpaper,** and
   its rows leave the panel.
+  ![Three boards at Softish in phone-shaped windows, with no wallpaper](patch-777-phone.avif)
 
 ## Greenhouse
 commits: 741 - 775
@@ -614,10 +651,12 @@ mbrd asks before it opens, and the web version updates itself at a quiet moment.
 - [new] **Softish has wallpaper graphics:** plants, stones, crystals and
   feathers at both edges of the window, in the palette's colours. They never go
   into an export.
+  ![A sea board at Softish with a wallpaper piece at both edges](patch-775-wallpaper.avif)
 - [new] **`Add your own...`** cuts the subject out of a picture and puts it on
   the edges.
 - [new] **A board saved by a newer mbrd asks before it opens.** `Open anyway`
   never writes over the newer file.
+  ![The question for a board made in a newer mbrd, with Open anyway](patch-775-newer.avif)
 - [new] **On the web a new version loads at the next quiet moment,** without a
   message first.
 - [faster] **Switching between light and dark starts at once** in the desktop
@@ -658,6 +697,7 @@ date: 17 October 2026
   longer loses pieces of the board.**
 - [new] **`Open benchmark board` in Settings > Debug** opens about 120 cards to
   try gestures on.
+  ![The benchmark board, full of coloured cards](patch-740-bench.avif)
 - [faster] **Panning a board with fences on a phone runs at full speed.** With two
   on screen, a Nothing Phone (4a) misses 2% of frames rather than 20-28%.
 - [faster] **A long zoom no longer stutters.** Photos sharpen once the board
@@ -671,6 +711,7 @@ date: 16 October 2026
 
 - **Phones open on the canvas rather than the Feed, and the Android app's first
   screen looks like the app.**
+  ![The canvas on three phones, at Softish, the middle and Harsh](patch-731-canvas.avif)
 - [new] **The Android storage screen wears the app's palette,** light and dark,
   and a `(?)` says what `Allow` and `Not now` do.
 - [faster] **Balanced runs smoother on a phone.**
@@ -687,6 +728,7 @@ date: 14 October 2026
 
 - **The `System` tab is now `Settings`, and exports, copying and quick taps are
   repaired.**
+  ![The sidebar with its Settings tab open](patch-725-settings.avif)
 - **The `Sounds` slider is in the Debug fold,** and `Clear everything` sits below
   it.
 - [fix] **`Export a copy` in the apps writes a copy and nothing else.** The next
@@ -710,6 +752,7 @@ date: 9 October 2026
 - **`Rearrange` under the title card gets a proper top edge.**
 - [new] **`Select multiple` clears the screen for picking.** Drag bare board to
   move around, and press `Done selecting` to finish.
+  ![Four cards picked, with only the Done selecting button over the board](patch-704-select.avif)
 - [fix] **The top row of a spiral or a scatter is level** with `Keep cards below
   the title card` on.
 
@@ -722,6 +765,7 @@ canvases and PureRef's scenes come in, and there is a colourblind mode.
 
 - [new] **`New board inside` makes a board within this one.** Double-click to open
   it, and `Up a level` (`Alt+Shift+Up`) to come back out.
+  ![A board of sea photos with a smaller board as a card on it](patch-689-card.avif)
 - [new] **Cards move between boards.** Hold a dragged card over a board card, or
   use `Move into` and `Move up a level` in its menu.
 - [new] **Obsidian's canvases work both ways.** Drop in a `.canvas` file, or write
@@ -730,12 +774,14 @@ canvases and PureRef's scenes come in, and there is a colourblind mode.
   PureRef had them.
 - [new] **Find takes colour words,** such as red, pastel or a hex code, and finds
   the swatches and pictures with that colour.
+  ![Find with the word orange typed, and the jetty and the jellyfish under it](patch-689-colour.avif)
 
 more:
 
 ### Boards inside boards
 - [new] **A trail shows the boards above the one on screen,** and `Back` comes up
   a level.
+  ![Inside that board, with the trail back at the top left](patch-689-inside.avif)
 - [new] **A board inside another wears the look of the one holding it** until you
   give it its own.
 - **An mbrd from before today cannot open a board with boards inside it.**
@@ -782,10 +828,13 @@ Every command is one search away, and a LaTeX file opens beside a live preview.
 An example board explains the app, and the apps keep backups of every board.
 
 - [new] **`S` opens a search over every command** at the pointer.
+  ![The command search open over a board](patch-645-search.avif)
 - [new] **A LaTeX editor:** a `.tex` opens beside a live preview. Maths is typeset
   there and in Markdown.
+  ![A LaTeX file about tides beside its typeset page](patch-645-latex.avif)
 - [new] **An example board explains the app with a tour of its own.** Help > Take
   the Tour plays it.
+  ![The example board, with notes that say how the app works](patch-645-example.avif)
 - [new] **The apps keep the newest ten backups of every board,** and a board whose
   page crashes reloads itself.
 - [new] **Delete says what it deleted, with an `Undo`.**
@@ -847,6 +896,7 @@ date: 5 October 2026
 
 - [new] **A picture the browser could not draw has a `Retry` button,** such as a
   HEIC or a camera RAW. The card keeps its place, width, name and tags.
+  ![A card for IMG_0412.heic with a Retry button](patch-599-retry.avif)
 
 ## Elbow Room
 commits: 586 - 596
@@ -858,6 +908,7 @@ date: 3 October 2026
   Anchored cards stay put.
 - [new] **Every board in the list has a picture,** one made on another machine
   included.
+  ![The board list with three boards, each with its picture](patch-596-boards.avif)
 - [new] **With a card picked, hold a second one to start a group.** Drag bare board
   to pan and keep the group. A tap puts it down.
 - [new] **At `Full`, pictures stay sharp down to 20%,** and sharpen as you zoom with
@@ -887,6 +938,7 @@ more:
 ### Keys
 - [new] **`Escape` during a drag puts the cards back.**
 - [new] **`?` opens the keyboard shortcuts.**
+  ![The list of keyboard shortcuts in the sidebar](patch-585-keys.avif)
 - [new] **`Shift` keeps a dragged card on one line,** `Shift+F` frames the
   selection, and `1` zooms to 100%.
 - [new] **`]` and `[` bring to front and send to back.**
@@ -898,6 +950,7 @@ more:
 - [new] **A note's colour can be changed after it is written.**
 - [new] **A `Select` fold on the card menu** picks every card of the same kind, in a
   fence, or joined to this one.
+  ![The menu of a photo with Select open](patch-585-select.avif)
 - [new] **The selected cards' connections can be removed in one step.**
 - [new] **`Same width` and `Same height`** size the selection to the card you opened
   the menu on.
@@ -943,6 +996,7 @@ date: 24 September 2026
 - **Things move from where they start,** and hold still when you ask for less
   motion.
 - [new] **A picture opened from a card flies out of the card.**
+  ![A photo of cliffs on its way from its card to the viewer](patch-551-flight.avif)
 - [new] **`Rearrange` slides the cards to their new places.**
 - [new] **The Timeline slides in and out.**
 - [fix] **Reduced motion now reaches every animation.**
@@ -964,6 +1018,7 @@ text editor fits a phone.
 - [fix] **A long pan no longer fills the phone's memory.**
 - [new] **On a phone, the text editor's tools sit in two rows at the top,** clear
   of the keyboard.
+  ![The text editor on a phone, with its tools in two rows at the top](patch-539-editor.avif)
 - [new] **A sticky that grew into a document turns back into a sticky** if you
   cut the text down to fit before closing the editor.
 
@@ -989,6 +1044,7 @@ more:
 - [new] **The version at the foot of the sidebar links to these notes,** beside
   a new `Privacy` link.
 - [new] **Archive and folder cards are drawn as folders.**
+  ![An archive card shaped like a folder, with an Unzip button](patch-539-archive.avif)
 - [fix] **A board's history no longer leaves dead copies in its file.**
 - [fix] **A board pulled from the cloud keeps its look, settings and history.**
 - [fix] **Signing in to Drive on the web finishes.**
@@ -1006,12 +1062,15 @@ screenplays have their own page.
 
 - [new] **`Edit` opens a `.md`, `.txt` or `.fountain` in the text editor,** with
   styles, lists, find and replace, an outline and a word count.
+  ![A packing list open in the text editor](patch-486-editor.avif)
 - [new] **A sticky typed past 120 characters becomes a `.md` document** and
   opens in the editor as you type.
 - [new] **_Vomit Mode_ keeps you writing forward.** For 5 to 60 minutes,
   everything before the word you are typing is locked.
+  ![The times to choose from in Vomit Mode](patch-486-vomit.avif)
 - [new] **A `.fountain` screenplay opens on the standard page** in Courier. Scene
   headings and dialogue are set as you type.
+  ![A screenplay called The Lighthouse on its page](patch-486-screenplay.avif)
 
 more:
 
@@ -1035,10 +1094,12 @@ time, and the composer shows the note exactly as it will land.
 
 - [new] **`Save image` and `Save PDF` ask first.** Set the detail, the margin and
   what goes in, with a preview that redraws as you change them.
+  ![The Save image window, with the detail, the margin and a preview](patch-464-export.avif)
 - [new] **An export is drawn at 300 ppi by default,** so an A4 sheet comes out
   2480 x 3508.
 - [new] **A sticky styles its words, not its lines.** Title, font and highlight
   apply to what you select, or to what you type next.
+  ![One word of a sticky picked, and the colours to highlight it with](patch-464-note.avif)
 - [fix] **The Android app saves its board files again.** A save failed on every
   board from 0.0.404 on.
 
@@ -1079,6 +1140,7 @@ more:
 
 - [new] **`What this board weighs` says where every file is held:** on the board,
   in the drawer or in the history.
+  ![The list of the heaviest files on a board](patch-438-weight.avif)
 - [faster] **`Optimize` shrinks a HEIC,** often the largest file on a board made
   on a phone.
 - [fix] **`Edit picture` opens a HEIC or a RAW from an older board.**
@@ -1094,6 +1156,7 @@ date: 19 September 2026
 - **A board on a phone stopped flickering.**
 - [new] **The title card, once thrown away, comes back from the Drawer's
   `Special` shelf.**
+  ![The title card on the Drawer's Special shelf](patch-414-special.avif)
 - [faster] **A pinch costs about half of what it did,** so the board keeps up
   with your fingers.
 - [fix] **Cards no longer disappear while the board is zoomed out.**
@@ -1107,9 +1170,11 @@ date: 18 September 2026
 - **A right-click works on the Timeline, the player and the toolbar now.**
 - [new] **Right-click a step on the Timeline** to go there, change its rule, name
   it or delete it.
+  ![The menu of a step on the Timeline](patch-412-step.avif)
 - [new] **`Delete N steps after this point`** in the gear clears the history in
   front of the marker. The board stays as it is.
 - [new] **Right-click the player** for its buttons as rows, and a mute.
+  ![The menu of the player, over its bar](patch-412-player.avif)
 - [new] **Right-click a tool in the toolbar** to open its flyout at once.
 - [fix] **A joining line no longer lies along the card it leaves.**
 
@@ -1126,6 +1191,7 @@ date: 16 September 2026
 - **On the phone every board became a file, and `Light` became light.**
 - [new] **The Android app keeps each board as a file in the board folder,** and
   saves to it seconds after an edit.
+  ![Three phones: a board as the Feed, the same board as the canvas, and the board list](patch-405-phone.avif)
 - [new] **`Delete` on Android moves a board to a bin** that keeps it thirty days.
 - [faster] **A large board opens and saves on a phone that could not hold it
   before.**
@@ -1145,6 +1211,7 @@ has a menu of its own.
 - [new] **Drag a card to the edge of the window and the board pans under it,** so
   you can carry it past what the window shows.
 - [new] **A right-click inside a fence opens the fence's own menu.**
+  ![The menu of a fence called Shore](patch-403-fence-menu.avif)
 - [new] **The toolbar glides between its sizes** as a panel opens or the window
   narrows.
 
@@ -1169,10 +1236,13 @@ the foot of the window. The desktop and Android apps update themselves.
 
 - [new] **A ZIP, TAR, 7z, RAR or `.gz` arrives as one card with an `Unzip`
   button.** A press puts what was inside on the board.
+  ![A card for Last summer.zip with an Unzip button](patch-402-archive.avif)
 - [new] **The Timeline is a bar along the foot of the window.** Drag its playhead
   through the steps, and the board follows.
+  ![The Timeline along the foot of the window, with a mark for each step](patch-402-timeline.avif)
 - [new] **A fence can wear one of the four note colours,** and roll up to its name
   bar with the cards hidden inside.
+  ![Two fences on a board, one blue and one grey-green](patch-402-fences.avif)
 - [new] **Cards on the Feed can be selected.** Click with Ctrl, Shift or Cmd, or
   long press on a phone for `Select multiple`.
 - [new] **An `Update` button on the title bar** installs the new version and
@@ -1245,6 +1315,7 @@ commits: 304 - 317
 date: 13 September 2026
 
 - **mbrd is an Android app now,** the same board as the website and the desktop.
+  ![Three phones: a board as the Feed, the same board as the canvas, and the sidebar](patch-317-phone.avif)
 - [new] **mbrd installs on Android 7 and later,** as an `.apk` from `/download`,
   and installs its own updates.
 - [new] **Your boards live in `Documents/mbrd` on the phone** and survive an
@@ -1266,6 +1337,7 @@ date: 12 September 2026
   point at.
 - [new] **Connection lines go around the cards in their way,** and several meeting
   one card fan out along its edge.
+  ![Lines between cards that bend around the photos in their way](patch-303-lines.avif)
 - [new] **Every photo keeps a lighter copy for the board to draw.** Zoom right in
   and the card shows the full original.
 - [new] **Link cards say more:** the page's own title, the Steam game or the Reddit
@@ -1285,6 +1357,7 @@ date: 11 September 2026
   and it becomes the real player.
 - [new] **Every link card wears its site,** with the name across the card and the
   logo on it.
+  ![Six link cards, each with the name and the logo of its site](patch-296-links.avif)
 
 ## Own Title Bar
 commits: 293 - 294
@@ -1292,6 +1365,7 @@ date: 8 September 2026
 
 - **The desktop window draws its own title bar,** in the app's type and colours,
   with the name of the open board.
+  ![The Windows app, with the name of the board in its own title bar](patch-294-titlebar.avif)
 
 ## Quiet Bump
 commits: 292
@@ -1307,6 +1381,7 @@ date: 6 September 2026
   browser is unchanged.
 - [new] **mbrd installs on Windows, macOS and Linux** from `/download`. The page says
   what to do when your computer objects to an app that is not signed yet.
+  ![The download page, with a button each for Windows, macOS and Linux](patch-291-download.avif)
 - [new] **A `.mbrd` file opens by double-clicking it.**
 - [new] **New versions arrive on their own and install when you quit.** A portable
   copy and an unsigned macOS build cannot replace themselves.
@@ -1327,6 +1402,7 @@ date: 2 September 2026
   open.
 - [new] **`Keep this board` copies a board to your account and keeps it up to
   date.** `Open from cloud` opens it on another machine.
+  ![The sidebar with the Connect Google Drive button](patch-272-drive.avif)
 - **mbrd can reach only the files it put in your Drive itself.**
 
 ## Even Edges
@@ -1336,6 +1412,7 @@ date: 31 August 2026
 - **A handful of small repairs.**
 - [fix] **A Mobile board resists at its edges,** and settles back when you let go.
 - [fix] **The tour's chips and the timeline's marks are one shape.**
+  ![A board with five numbered stops and the bar of the tour under it](patch-270-tour.avif)
 
 ## Off Day
 commits: 265
@@ -1359,6 +1436,7 @@ date: 22 August 2026
   a bar along the foot holds the order and the captions.
 - [new] **Hover a card to follow its threads.** The cards they reach stay as they are,
   and everything else goes quiet.
+  ![A note and the two photos joined to it, with the rest of the board faded](patch-263-threads.avif)
 - [new] **`Remove background` finds the subject,** and the card stays cut out when you
   zoom out and in an exported picture.
 - [new] **CAD files draw properly:** `.iges`, `.igs` and `.step`, with curved parts
@@ -1373,6 +1451,7 @@ date: 18 August 2026
 - **A release with almost nothing new on it,** only speed and small repairs.
 - [faster] **Word, PowerPoint and the older `.doc` and `.xls` files** find their
   preview sooner.
+  ![A Word file, a PowerPoint file and a PDF, each with its picture](patch-257-documents.avif)
 - [faster] **Saving, autosaving and emptying the bin cost less on a big board.**
 - [fix] **The palette's photo count reads `Every photo` again** at its highest.
 - [fix] **Sizes in feet and inches print like sizes in centimetres.**
@@ -1385,6 +1464,7 @@ date: 17 August 2026
 - [new] **Documents and design files show the thumbnail they were saved with,** from
   Word, Excel and Keynote to Krita and Procreate.
 - [new] **Programs, app packages, ebooks and comics** show their own icon or cover.
+  ![A Word file, an ebook and a comic, each showing its cover](patch-252-covers.avif)
 - [new] **Camera RAW and HEIC photos show a real image.**
 - [new] **Clips a browser cannot play** still show their true length and shape, AVI,
   WMV, FLV and MPEG among them.
@@ -1406,6 +1486,7 @@ Mostly repairs. The one new thing is a multi-select mode for a finger.
 
 - [new] **Pick several cards with a finger.** In multi-select mode each tap adds a
   card, and nothing you do to the board underneath clears the selection.
+  ![Three cards picked on a phone](patch-234-select.avif)
 - [fix] **Deleting a saved board asks first,** and names it.
 - [fix] **Reloading while a board is still opening** no longer blanks it.
 - [fix] **PDF and `.ai` cards draw on the live site.**
@@ -1431,11 +1512,13 @@ highlighter, and pictures zoom.
 
 - [new] **The Timeline, under System, keeps every change as a step you can go back
   to.** It is saved in the board file.
+  ![The Timeline under a board, with a mark for each step](patch-205-timeline.avif)
 - [new] **A picture opened from the board zooms and pans,** towards the point under
   the cursor.
 - [new] **Draw over a line of a note with a marker,** in _four_ colours.
 - [new] **A style tile shows the board's palette, its typefaces and a few of its
   pictures,** and follows the dial as you move it.
+  ![A style tile with three photos, a row of colours and the name of the typeface](patch-205-tile.avif)
 
 more:
 
@@ -1471,6 +1554,7 @@ date: 13 August 2026
 
 - **The changelog is a page of the app,** reached from System and printed in the
   look you set for your board.
+  ![The first patch notes page](patch-195-page.avif)
 - [fix] **The menu button has a hover you can see again.**
 - [fix] **Hovering works on a laptop that reports itself as a touchscreen.**
 
@@ -1485,7 +1569,9 @@ layout of their own.
   behind it.
 - [new] **Documents open properly:** Word, OpenDocument, slides, spreadsheets, CSV,
   SVG and comic archives.
+  ![A Word file open in the viewer](patch-176-word.avif)
 - [new] **A PDF opens page by page,** so you can start a long one sooner.
+  ![A PDF open in the viewer, on a page with a photo of a lake](patch-176-pdf.avif)
 - [new] **Colour, Link and Stickers are behind a More button on the phone.**
 
 more:
@@ -1509,7 +1595,9 @@ date: 11 August 2026
 - **Connections, stickers and windows** came to the board.
 - [new] **Draw a connection between two cards,** and edit it from the small chip on
   the line.
+  ![A line between a note and a photo, with its small chip](patch-132-join.avif)
 - [new] **Stickers:** shapes to drag onto the board and tint from its palette.
+  ![The sticker drawer open beside a board](patch-132-stickers.avif)
 - [new] **Windows you can move and leave open:** the sticker drawer and the Playlist.
 - [new] **Hover a tool that has options** and they open beside it.
 
@@ -1519,7 +1607,9 @@ date: 10 August 2026
 
 - **You can scroll a board, play it, and have more than one.**
 - [new] **The Feed** shows a board as one scrolling column.
+  ![A board as one scrolling column](patch-128-feed.avif)
 - [new] **The Playlist** plays every piece of audio on a board.
+  ![The Playlist window with one song](patch-128-playlist.avif)
 - [new] **More than one board,** in a switcher with a picture of each.
 - [new] **Save a picture of the board, or a PDF of it.**
 - [new] **Share the board as a file,** on a phone that has a share sheet.
@@ -1542,8 +1632,10 @@ commits: 119 - 122
 date: 4 August 2026
 
 - **mbrd is on the web at an address,** and boards have fences.
+  ![Two fences on a board, called Shore and Colours](patch-122-fences.avif)
 - [new] **Fences** are named regions of the board, and the things inside move with
   them. At the softer end of the look they are cork boards.
+  ![A fence at Softish, with photos on it like prints](patch-122-cork.avif)
 - [new] **A colour picker,** to choose a pigment by eye.
 - [new] **The whole app has one set of drawn icons.**
 - [new] **Pictures deleted a week ago** stop taking up room in the browser.
@@ -1562,9 +1654,11 @@ date: 2 August 2026
 - **The paper got its tooth:** a real 300gsm grain that moves with the board.
 - [new] **The toolbar,** in the shape it still has.
 - [new] **A now-playing bar** for whatever the board is playing.
+  ![A song playing, with its bar at the foot of the board](patch-112-playing.avif)
 - [new] **Threads go around the cards they pass.**
 - [new] **A second typeface, Playfair,** for the softer end of the dial.
 - [new] **A credits sheet** for the two people who made this.
+  ![The credits, with valjdakosta and Omar Žunić](patch-112-credits.avif)
 
 ## Held Breath
 commits: 106 - 107
@@ -1578,6 +1672,7 @@ date: 31 July 2026
 
 - **A release about staying smooth and not losing anything.**
 - [faster] **Saving and reopening a board full of photographs is much quicker.**
+  ![A board of twenty-three photographs](patch-105-photos.avif)
 - [faster] **Exporting a board takes less memory.**
 - [fix] **A board with an unresolved conflict no longer saves** over the good copy.
 - [fix] **A picture from a closed board stays off the next one.**
@@ -1590,6 +1685,7 @@ date: 30 July 2026
 - [faster] **Panning and zooming a large board** now costs only what is on the
   screen.
 - [new] **A redrawn app icon:** three cards on the grid.
+  ![The app icon: three cards on a grid](patch-90-icon.avif)
 - [new] **Cards animate out when they leave.**
 
 ## Light Load
@@ -1601,6 +1697,7 @@ date: 29 July 2026
   out.
 - [faster] **A video does not load until it is first played** on a touch device.
 - [new] **The Mobile foot collapses into one flush row.**
+  ![The buttons at the foot of a phone, in one row](patch-75-foot.avif)
 
 ## Low Tide
 commits: 61 - 65
@@ -1617,6 +1714,7 @@ date: 27 July 2026
   accident is refused with a sentence.
 - [new] **Sticky notes were rebuilt,** from how they size themselves to how they
   handle text too long for the card.
+  ![Three sticky notes in three colours](patch-60-notes.avif)
 - [fix] **Gestures snap to the board's real grid** at any zoom.
 
 ## Pigment and Paper
@@ -1625,6 +1723,7 @@ date: 26 July 2026
 
 - **The palette is read off your own pictures:** the board takes its sheet, ink and
   accent from the photographs on it.
+  ![Three boards that took red, green and blue from their photos](patch-51-palette.avif)
 - [new] **`Optimize`** trims a board down to what it actually needs.
 - [new] **Real size:** drag a paper outline to scale to see how big something is, in
   millimetres or inches.
@@ -1640,9 +1739,11 @@ date: 25 July 2026
 - **Pictures, 3D models and a board you can hold in one hand.**
 - [new] **A picture on any card, and album art to fill a music card.**
 - [new] **3D models on the board.**
+  ![A board with three 3D models between the photos](patch-47-models.avif)
 - [new] **A YouTube link becomes a player,** if you ask it to.
 - [new] **A live font switcher,** so you see each typeface as you choose it.
 - [new] **Find on the board with `Ctrl+K`.**
+  ![Find open over a board, with four matches](patch-47-find.avif)
 
 ## First Light
 commits: 0 - 18
@@ -1650,10 +1751,13 @@ date: 24 July 2026
 
 - **mbrd arrived:** an endless board in a browser tab, with no account, no server
   and nothing uploaded.
+  ![The very first commit: photos, two notes and a song on a dotted board](patch-1-first.avif)
 - [new] **The whimsy axis,** one dial that takes the whole interface from scrapbook
   to spec sheet.
+  ![The same board at Softish, the middle and Harsh](patch-18-whimsy.avif)
 - [new] **Notes, links and audio cards,** with album art on a music card and Markdown
   in a note. Drag links in from another tab.
 - [new] **A web of threads between items.**
+  ![Photos, notes and a song joined by threads, at the end of the first day](patch-18-board.avif)
 - [new] **Save keeps the board in this browser,** and Export writes a file.
 - [new] **A bin,** and renaming a card in place.

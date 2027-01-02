@@ -95,7 +95,10 @@ if (!CSS.supports('animation-timeline: scroll()')) {
 }
 
 // Nothing before the picture is ready, or they would all burst in at once. A
-// browser that cannot read it keeps the bare paper.
-const sheet = new Image();
-sheet.src = strewn[0].querySelector('image').getAttribute('href');
-sheet.decode().then(() => new ResizeObserver(lay).observe(ground), () => {});
+// browser that cannot read it keeps the bare paper. Below Full, patch.css hides
+// the ground and no flowers are laid.
+if (ground.getClientRects().length) {
+  const sheet = new Image();
+  sheet.src = strewn[0].querySelector('image').getAttribute('href');
+  sheet.decode().then(() => new ResizeObserver(lay).observe(ground), () => {});
+}

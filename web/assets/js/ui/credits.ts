@@ -5,7 +5,6 @@
 // each row on that card folds in motion here, at the whimsy level's own pace.
 
 import { el, readToken, shuffle } from '../util.ts';
-import { VERSION } from '../version.js';
 import { baseMs, reducedMotion } from '../canvas/viewport.ts';
 
 // Wired on first open — most sessions never open this sheet.
@@ -36,10 +35,6 @@ export function openCredits(): void {
     el('credits-title')?.addEventListener('click', e => {
       if (e.target instanceof HTMLElement && e.target.tagName === 'I') shuffleLetter(e.target);
     });
-    // Which mbrd this is, beside its licence. The markup carries no number of
-    // its own, so it can never name a version the app is not.
-    const version = dlg.querySelector('.credits-version');
-    if (version) version.textContent = VERSION;
     // The summary's own toggle is taken over, so a fold can move: the browser's
     // flips in one frame, and a fold closing has to stay open until it is shut.
     dlg.addEventListener('click', e => {

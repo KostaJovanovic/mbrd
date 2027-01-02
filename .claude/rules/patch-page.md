@@ -41,6 +41,8 @@ What matters when touching it:
   does the flowers, and opens the fold that an address (`/patch#r-the-viewer`)
   leads into. There is no list to jump from, by the maintainer's decision of
   2026-12-31.
+- **The flowers and the paper texture are for Full only**, on `/privacy` too: at
+  Balanced and Light `patch.css` hides them and `patch.js` lays no flowers.
 - **From the app both pages open over the board**, in a frame
   (`ui/site-page.ts`), so going back loads nothing. That is why `web/_headers`
   allows `'self'` in `frame-src` and `frame-ancestors`. By address they are pages.

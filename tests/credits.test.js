@@ -31,6 +31,16 @@ test('every source THIRD-PARTY.md names is linked from the sheet', () => {
   assert.deepEqual(missing, [], `named in THIRD-PARTY.md but not in the credits sheet:\n  ${missing.join('\n  ')}`);
 });
 
+test('the privacy page lists every source and licence THIRD-PARTY.md names', () => {
+  const page = read(join(WEB, 'privacy.html')).split('Open source licences</h2>')[1] ?? '';
+  const named = [...manifest.matchAll(/https:\/\/github\.com\/[\w.-]+\/[\w.-]+|web\/assets\/[\w./-]+-(?:OFL|LICENSE)\.txt|web\/assets\/vendor\/\w+\/LICENSE\.txt/g)].map(m => m[0]);
+  const missing = [...new Set(named)].filter(what => !page.includes(what));
+  assert.deepEqual(missing, [], `named in THIRD-PARTY.md but not on /privacy:\n  ${missing.join('\n  ')}`);
+  for (const [fold, count] of page.matchAll(/class="pn-count">(\d+)<[\s\S]*?<\/details>/g)) {
+    assert.equal(fold.split('<li>').length - 1, Number(count), 'a fold counts its rows wrong');
+  }
+});
+
 test('every link in the fold opens safely', () => {
   // Same rule the two credit links above it follow. A target="_blank" without
   // rel="noopener" hands the opened page a handle on this one.

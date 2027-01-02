@@ -22,6 +22,16 @@ test('an address opens the month its release is folded in', async ({ app }) => {
 });
 
 for (const [name, title] of [['patch', 'Patch notes'], ['privacy', 'Privacy']]) {
+  test(`${name}: flowers and paper texture at Full only`, async ({ app }) => {
+    for (const [level, shown] of [['light', false], ['balanced', false], ['full', true]]) {
+      await app.evaluate(level => localStorage.setItem('mbrd.quality', JSON.stringify({ level, over: {} })), level);
+      await app.goto(`/${name}`);
+      await expect(app.locator('.pn-grain')).toBeVisible({ visible: shown });
+      // Full is not asked: a browser that cannot read AVIF lays none there either.
+      if (!shown) await expect(app.locator('.pn-drift > div')).toHaveCount(0);
+    }
+  });
+
   test(`${name}: every way back keeps the board`, async ({ app }) => {
     await mark(app);
     const box = app.locator('#site-page'), page = app.frameLocator('#site-page iframe');
