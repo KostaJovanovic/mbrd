@@ -37,7 +37,7 @@ import { queryRect, queryAround } from './spatial.ts';
 import { holdRoutes } from './web.ts';
 import { startEdgePan } from './edge-pan.ts';
 import { penOn, setPen, beginStroke, extendStroke, endStroke, dropStroke } from './pen.ts';
-import { isDesktop } from '../platform/platform.ts';
+import { isDesktop, platform } from '../platform/platform.ts';
 import { DEFAULT_WHEEL, wheelPrefs } from '../controls.ts';
 import type { WheelPrefs } from '../controls.ts';
 
@@ -879,7 +879,6 @@ type InputCommands = {
   save(): void,
   saveAs(): void,
   export(): void,
-  open(): void,
   /** The board list, opened or, when it is up, closed. */
   library?(): void,
   deleteSelection(): void,
@@ -2565,10 +2564,13 @@ export function initInput(vp: Viewport, cmds: InputCommands): void {
       else cmds.export();
       return;
     }
-    if (mod && e.key.toLowerCase() === 'o') { e.preventDefault(); cmds.open(); return; }
-    // Ctrl+B, the board list. Not in the apps, whose File menu carries the same
-    // accelerator: both answering would open it and close it again.
-    if (mod && e.key.toLowerCase() === 'b' && !e.shiftKey && !isDesktop()) { e.preventDefault(); cmds.library?.(); return; }
+    // Ctrl+O and Ctrl+B, the board list. Ctrl+O is not ours in a desktop window,
+    // whose File menu has it: both answering would open the list and close it again.
+    if (mod && ((e.key.toLowerCase() === 'o' && !platform.windows) || (e.key.toLowerCase() === 'b' && !e.shiftKey))) {
+      e.preventDefault();
+      cmds.library?.();
+      return;
+    }
     // Ctrl+G fences the selection; Ctrl+Shift+G takes the fence away.
     if (mod && e.key.toLowerCase() === 'g' && !onlyLooking()) {
       e.preventDefault();

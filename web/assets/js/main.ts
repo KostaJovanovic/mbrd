@@ -227,6 +227,8 @@ const OVER_CLEANING = new Set(['new', 'newWindow', 'open', 'save', 'saveAs', 'st
 bridge?.onCommand(name => {
   // A link to somebody's shared board, opened in the app.
   if (name.startsWith('#join=')) { void started.then(() => joinByLink(name), () => joinByLink(name)); return; }
+  // The board list would lie under the game, so Open goes to the file picker.
+  if (cmds.cleanActive() && name === 'library') name = 'open';
   if (cmds.cleanActive() && !OVER_CLEANING.has(name)) return;
   // SAFETY: runtime typeof check before calling.
   const run = (cmds as Record<string, unknown>)[name];

@@ -420,19 +420,27 @@
 
 /* ---- the foot ------------------------------------------------------------------ */
 
-/* The boards folder, and the cloud offer while there is one: the panel's rows,
-   as wide as their words. No padding until it has a child. */
+/* A file, the boards folder and the cloud: a card each, filled as the Cloud
+   box's tiles are. */
 .library-foot {
   flex: none;
   display: flex;
-  align-items: center;
   flex-wrap: wrap;
-  gap: 2px;
-  padding: 6px 8px 10px;
+  gap: 8px;
+  padding: 10px 18px 18px;
 }
-.library-foot:empty { padding: 0; }
-.library-foot button { width: auto; }
-.library-foot-note { padding: 0 10px; font-size: var(--t-small); color: var(--ink-3); }
+.library-foot.btn-row button {
+  width: auto;
+  gap: 8px;
+  min-height: 52px;
+  padding: 0 20px 0 16px;
+  border-radius: var(--row-r);
+  background: var(--paper-2);
+  font-weight: 500;
+}
+.library-foot.btn-row button > .ico { width: 20px; height: 20px; color: inherit; }
+@media (hover: hover) { .library-foot.btn-row button:hover { background: var(--paper-3); } }
+.library-foot.btn-row .is-short { display: none; }
 
 /* =========================================================
    A phone: a screen of the app, not a box floating over it
@@ -487,5 +495,17 @@
   .is-list .library-check { left: 18px; }
   .is-list .library-cloud { left: 38px; }
   .is-list .library-locate { right: 48px; }
-  .library-foot { padding-bottom: calc(10px + env(safe-area-inset-bottom)); }
+  /* One row of equal cards, the icon over its word; four of them are two rows. */
+  .library-foot {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    padding: 8px 12px calc(12px + env(safe-area-inset-bottom));
+  }
+  .library-foot.btn-row button { flex-direction: column; justify-content: center; gap: 6px; min-height: 68px; padding: 0 4px; }
+  .library-foot.btn-row button > .ico { width: 22px; height: 22px; }
+  .library-foot:has(> :nth-child(4)) { grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .library-foot.btn-row:has(> :nth-child(4)) button { flex-direction: row; gap: 8px; min-height: 52px; }
+  .library-foot.btn-row .is-long { display: none; }
+  .library-foot.btn-row .is-short { display: inline; }
 }

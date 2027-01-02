@@ -5,7 +5,7 @@
 // delete waits until the Undo has gone. Boards are unpacked only when opened.
 
 import {
-  listBoards, switchBoard, newBoard, deleteLibraryBoard, ensureCurrentOnShelf,
+  listBoards, switchBoard, newBoard, openBoard as openBoardFile, deleteLibraryBoard, ensureCurrentOnShelf,
   openCloudBoard, relocateLibraryBoard, boardFolder, revealBoardFolder, mayHideBoards, findOldBoards,
   refreshBoardThumb, boardFileThumb, duplicateLibraryBoard, saveLibraryCopy,
   boardVersions, openBoardVersion, renameLibraryBoard, openWindow, deleteCloudBoard, leaveOutOfCloud,
@@ -113,9 +113,10 @@ function onKey(e: KeyboardEvent) {
     closeLibrary();
     return;
   }
-  // Ctrl+B closes what it opened. The desktop's menu carries the accelerator
-  // and runs the command itself, so the page answering too would undo it.
-  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'b' && !isDesktop()) {
+  // Ctrl+O and Ctrl+B close what they opened, but for Ctrl+O in a desktop window,
+  // whose menu runs the command itself: the page answering too would undo it.
+  const key = e.key.toLowerCase();
+  if ((e.ctrlKey || e.metaKey) && (key === 'b' || (key === 'o' && !platform.windows))) {
     e.preventDefault();
     closeLibrary();
     return;
@@ -545,7 +546,7 @@ function filter() {
   if (!empty) return;
   empty.hidden = shown > 0;
   empty.textContent = q ? `No board is called "${query.trim()}"`
-    : 'No boards yet. New board starts one, and this list keeps every board you make.';
+    : 'No boards yet. Make one, or open a file.';
   // The tab stop goes with the cards: never left on one the search hid.
   const stop = ui.grid.querySelector<HTMLElement>('.library-open[tabindex="0"]')?.closest<HTMLElement>('.library-card');
   if (!stop || stop.hidden) rove(shownCards()[0]);
@@ -676,25 +677,32 @@ async function deleteCloudCard(b: RemoteBoard, title: string) {
   await render();
 }
 
-/** The foot: the boards folder where a shell keeps one, and the one unprompted
- *  mention of the cloud. Filled in late; an empty foot renders as nothing. */
+/** One card of the foot. `short` is what a phone calls it (library.css). */
+function footCard(glyph: string, words: string, title: string, go: () => void, short = words) {
+  const btn = make('button');
+  btn.type = 'button';
+  btn.title = title;
+  const long = make('span', 'is-long'), brief = make('span', 'is-short');
+  long.textContent = words;
+  brief.textContent = short;
+  btn.append(icon(glyph), long, brief);
+  btn.addEventListener('click', go);
+  return btn;
+}
+
+/** The foot, a card for each other place a board can be: a file, the boards
+ *  folder where a shell keeps one, and the cloud, filled in late. */
 function foot() {
   const bar = make('div', 'library-foot btn-row');
+  bar.append(footCard('i-board', 'Open file', 'Open a .mbrd file from anywhere', () => {
+    void guard(async () => { if (await openBoardFile()) closeLibrary(); });
+  }));
   const home = boardFolder();
-  if (home) {
-    const open = make('button');
-    open.type = 'button';
-    open.append(icon('i-folder'), document.createTextNode('Open folder'));
-    open.title = home;
-    open.addEventListener('click', () => { void revealBoardFolder(); });
-    bar.append(open);
-  }
+  if (home) bar.append(footCard('i-folder', 'Open folder', home, () => { void revealBoardFolder(); }));
   if (mayHideBoards()) {
-    const find = make('button');
-    find.type = 'button';
-    find.append(icon('i-find'), document.createTextNode('Find old boards'));
-    find.addEventListener('click', () => { void findOldBoards().then(more => { if (more) return render(); }); });
-    bar.append(find);
+    bar.append(footCard('i-find', 'Find old boards', 'Boards from before mbrd was installed again', () => {
+      void findOldBoards().then(more => { if (more) return render(); });
+    }));
   }
   void (async () => {
     const mine = renderToken;
@@ -703,17 +711,11 @@ function foot() {
     if (await connectedProvider()) return;
     if (mine !== renderToken || !bar.isConnected) return;
 
-    const note = make('span', 'library-foot-note');
-    note.textContent = 'Boards from your other machines';
-    const go = make('button');
-    go.type = 'button';
-    go.append(icon('i-cloud'), document.createTextNode('Connect Google Drive'));
     // The press is the user gesture the sign-in popup needs, so the panel
     // stays up through it. Redrawn on success: there are cloud boards to fetch.
-    go.addEventListener('click', () => {
+    bar.append(footCard('i-cloud', 'Connect Google Drive', 'Boards from your other machines', () => {
       void connectCloud('gdrive').then(on => { if (on) return render(); });
-    });
-    bar.append(go, note);
+    }, 'Cloud'));
   })();
   return bar;
 }

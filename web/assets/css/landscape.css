@@ -393,7 +393,8 @@
   }
   .is-list .library-more { top: 50%; }
   .is-list .library-more::before { display: none; }
-  .library-foot { padding: 2px 12px calc(2px + env(safe-area-inset-bottom)); }
+  .library-foot { padding: 6px 12px calc(6px + env(safe-area-inset-bottom)); }
+  .library-foot.btn-row button { min-height: 44px; }
 
   /* ── Find, the menus and the dialogs ───────────────────────────────────── */
 

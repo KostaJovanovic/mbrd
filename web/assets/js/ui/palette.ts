@@ -337,6 +337,9 @@ const APP: readonly {
   { place: 'View', label: 'See-through 50%', cmd: 'seeThrough50', icon: 'i-low-opacity', when: canSeeThrough },
   { place: 'View', label: 'See-through 75%', cmd: 'seeThrough75', icon: 'i-low-opacity', when: canSeeThrough },
   { place: 'View', label: 'Click through', cmd: 'clickThrough', icon: 'i-mouse', when: hasWindows },
+  // The sidebar's Open, for who searches for the list.
+  { place: 'File', label: 'Boards', cmd: 'library', icon: 'i-boards', accel: 'Ctrl B' },
+  { place: 'File', label: 'Open file…', cmd: 'open', icon: 'i-board' },
   { place: 'File', label: 'New window', cmd: 'newWindow', icon: 'i-boards', accel: 'Ctrl Shift N', when: hasWindows },
   { place: 'File', label: 'Export a copy…', cmd: 'exportAs', icon: 'i-download', when: isDesktop },
   { place: 'File', label: 'Export as image…', cmd: 'exportImage' },

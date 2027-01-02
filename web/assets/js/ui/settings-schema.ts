@@ -197,7 +197,7 @@ const CONNECT_BUTTONS: ButtonSpec[] = cloudProviders().map(p => ({
  *  section id. Few rows inside a fold have one. */
 export const ICONS: Record<string, string> = {
   'install-update': 'i-download',
-  save: 'i-save', saveAs: 'i-duplicate', new: 'i-plus', open: 'i-folder', library: 'i-boards', collaborate: 'i-people',
+  save: 'i-save', saveAs: 'i-duplicate', new: 'i-plus', library: 'i-folder', collaborate: 'i-people',
   'fold:name': 'i-share',
   arrangement: 'i-layout', 'arrange-by': 'i-arrange-by', spacing: 'i-spacing', 'opt-snap': 'i-snap', 'opt-mediafit': 'i-crop',
   'opt-below-title': 'i-below-title', rearrange: 'i-rearrange', nudgeBoard: 'i-nudge',
@@ -344,8 +344,8 @@ export const SECTIONS: Section[] = [
         { cmd: 'save', label: 'Save', accel: 'Ctrl S', closesPanel: true },
         { cmd: 'saveAs', label: 'Save As…', when: isDesktop, closesPanel: true },
         { cmd: 'new', label: 'New', closesPanel: true },
-        { cmd: 'open', label: 'Open', accel: 'Ctrl O', closesPanel: true },
-        { cmd: 'library', label: 'Boards', closesPanel: true },
+        // The board list; a file from elsewhere is Open file at its foot.
+        { cmd: 'library', label: 'Open', accel: 'Ctrl O', closesPanel: true },
         // Other people on this board, or this device on theirs (ui/live-host.ts).
         { cmd: 'collaborate', label: 'Collaborate', closesPanel: true, when: canHost },
       ] },

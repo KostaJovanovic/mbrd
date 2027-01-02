@@ -47,8 +47,7 @@ const MENU: { id: string, label: string, rows: Row[] }[] = [
     rows: [
       { id: 'file.new', label: 'New Board', cmd: 'new', accelerator: 'CmdOrCtrl+N' },
       { id: 'file.window', label: 'New Window', cmd: 'newWindow', accelerator: 'CmdOrCtrl+Shift+N' },
-      { id: 'file.open', label: 'Open…', cmd: 'open', accelerator: 'CmdOrCtrl+O' },
-      { id: 'file.boards', label: 'Boards…', cmd: 'library', accelerator: 'CmdOrCtrl+B' },
+      { id: 'file.open', label: 'Open…', cmd: 'library', accelerator: 'CmdOrCtrl+O' },
       { separator: true },
       { id: 'file.save', label: 'Save', cmd: 'save', accelerator: 'CmdOrCtrl+S' },
       { id: 'file.saveAs', label: 'Save As…', cmd: 'saveAs', accelerator: 'CmdOrCtrl+Shift+S' },
