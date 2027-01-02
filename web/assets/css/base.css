@@ -250,7 +250,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 @media (forced-colors: active) {
   #menu-btn, #mobile-header-edit-btn, #mobile-find-btn, #drawer-dock, #drawer-btn,
   #history-ctl, #zoom-ctl, #toolbar, #nowplaying, #busy,
-  #people, #sidebar, #header-panel, #talk, .player-window, #drawer-window, #search, #ctx-menu, #ctx-child, #pick {
+  #people button, #sidebar, #header-panel, #talk, .player-window, #drawer-window, #search, #ctx-menu, #ctx-child, #pick {
     border: 1px solid CanvasText;
   }
   /* Focus. */

@@ -83,31 +83,45 @@
 :is(#people, #live-side, dialog > #live-door) {
   --people-y: calc(14px + env(safe-area-inset-top));
   --people-x: calc(16px + env(safe-area-inset-right));
+  /* Whoever waits: under both buttons. */
+  --door-y: calc(var(--people-y) + 2 * var(--chrome-button-h) + 20px);
+  --door-x: var(--people-x);
 }
+/* Two buttons, the narrower as wide as the other. */
 #people {
   position: fixed;
   z-index: var(--z-chrome);
   top: var(--people-y);
   right: var(--people-x);
   display: flex;
+  flex-direction: column;
+  gap: 8px;
+  border-radius: var(--leaf);
+  transition: opacity var(--dur-base) var(--ease);
+}
+#people[hidden] { display: none; }
+#people button {
+  position: relative;
+  display: flex;
   box-sizing: border-box;
   align-items: center;
+  justify-content: space-between;
   gap: 8px;
   height: var(--chrome-button-h);
   padding: 0 13px;
   border: var(--hairline) solid var(--panel-edge);
-  border-radius: var(--leaf);
+  /* Round with the rest at Whimsy 0 (quality.css). */
+  border-radius: inherit;
   background: var(--paper-card);
   box-shadow: var(--shadow-1);
   color: var(--ink-3);
   cursor: pointer;
-  transition: background var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease), opacity var(--dur-base) var(--ease);
+  transition: background var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease);
 }
-#people[hidden] { display: none; }
 #people .ico { width: 18px; height: 18px; transition: transform var(--dur-base) var(--ease-back); }
 #people b { color: var(--ink); font: 600 var(--t-body)/1 var(--font-body); font-variant-numeric: tabular-nums; }
-/* A message, or somebody at the door; on Chat in the Collaborate box, a message. */
-:is(#people, #collab-rows .cloud-tile).has-news::after {
+/* Somebody at the door, or on either way to the chat a new message. */
+:is(#people button, #collab-rows .cloud-tile).has-news::after {
   position: absolute;
   top: -1px;
   right: -1px;
@@ -118,10 +132,10 @@
   content: "";
 }
 @media (hover: hover) {
-  #people:hover { background: var(--paper-2); color: var(--ink); }
-  #people:hover .ico { transform: scale(var(--btn-grow)) translateY(var(--btn-lift)); }
+  #people button:hover { background: var(--paper-2); color: var(--ink); }
+  #people button:hover .ico { transform: scale(var(--btn-grow)) translateY(var(--btn-lift)); }
 }
-#people:active { background: var(--paper-3); }
+#people button:active { background: var(--paper-3); }
 
 /* ── Round the title card ── everybody in the Collaborate box (ui/collab-orbit.ts),
    which moves them and says how far they are spread out (--even). */
@@ -297,18 +311,18 @@
   .orbit-who button { min-width: 44px; padding: 0 3px; }
 }
 
-/* ── Waiting to be let in ── under the button, and over an open panel: somebody
+/* ── Waiting to be let in ── under the buttons, and over an open panel: somebody
    is waiting for the answer. */
 #live-side {
   position: fixed;
   z-index: var(--z-status);
-  top: calc(var(--people-y) + var(--chrome-button-h) + 12px);
-  right: var(--people-x);
+  top: var(--door-y);
+  right: var(--door-x);
   display: flex;
   flex-direction: column;
   gap: 8px;
   width: min(312px, calc(100vw - 24px));
-  max-height: calc(100dvh - var(--people-y) - var(--chrome-button-h) - 28px - max(env(safe-area-inset-bottom), var(--dock)));
+  max-height: calc(100dvh - var(--door-y) - 16px - max(env(safe-area-inset-bottom), var(--dock)));
   pointer-events: none;
 }
 #live-side > * { pointer-events: auto; }
@@ -332,8 +346,8 @@
 dialog > #live-door {
   position: fixed;
   z-index: var(--z-status);
-  top: calc(var(--people-y) + var(--chrome-button-h) + 12px);
-  right: var(--people-x);
+  top: var(--door-y);
+  right: var(--door-x);
   width: min(312px, calc(100vw - 24px));
   max-height: 60dvh;
   /* Credits pads its sections. */
@@ -407,7 +421,7 @@ dialog > #live-door {
     --people-x: calc(12px + env(safe-area-inset-right));
   }
   /* The ruler had that place, and goes under it. */
-  :root.has-people #scale-bar { margin-top: calc(var(--chrome-button-h) + 8px); }
+  :root.has-people #scale-bar { margin-top: calc(2 * (var(--chrome-button-h) + 8px)); }
 }
 
 /* With the modes that put the furniture away, and under an open panel. */

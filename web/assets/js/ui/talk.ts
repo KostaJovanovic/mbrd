@@ -1,6 +1,6 @@
 // The chat, while the board is open to others, and the list of every comment on it:
 // a panel from the right edge, where the masthead's is (#talk in index.html). Opened
-// from the Collaborate box, or by itself from the right-click menu. The chat is the
+// from its button at the top right or the Collaborate box, or by itself from the right-click menu. The chat is the
 // owner's machine's to keep, and nobody's board holds any of it.
 
 import { board, bus } from '../state.ts';
@@ -80,6 +80,7 @@ function make() {
   const node = el('talk')!, eye = node.querySelector<HTMLButtonElement>('.talk-eye')!;
   const pick = [...node.querySelectorAll<HTMLButtonElement>('[data-talk]')].map(one => [one.dataset.talk === 'chat' ? 'chat' : 'comments', one] as const);
   for (const [which, one] of pick) one.addEventListener('click', () => openTalk(which));
+  el('chat-btn')!.addEventListener('click', () => openTalk('chat'));
   eye.addEventListener('click', () => { showComments(!commentsShown()); ui.paint(); });
   node.querySelector('.sheet-close')?.addEventListener('click', closeTalk);
 
@@ -118,7 +119,7 @@ function make() {
     },
     paint() {
       const chat = tab === 'chat';
-      paintPeople({ unread });
+      paintPeople({ lines: lines.length, unread });
       paintCollabBox();
       if (!shown) return;
       node.setAttribute('aria-label', chat ? 'Chat' : 'Comments');

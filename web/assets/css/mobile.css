@@ -1149,7 +1149,7 @@
   /* Do not cancel hover reactions here: some desktop Chromium reports pointer:
      coarse and any-hover: none with a mouse (see ui/flyout.ts). The cost is a
      hover that sticks after a tap on touch. */
-  #menu-btn:active, #mobile-header-edit-btn:active, #drawer-btn:active, #people:active, #zoom-ctl button:active { background: var(--paper-3); }
+  #menu-btn:active, #mobile-header-edit-btn:active, #drawer-btn:active, #people button:active, #zoom-ctl button:active { background: var(--paper-3); }
 
   /* 44px targets are about input, not width: a tablet has the same finger. */
   /* 21: an odd bar centres on a whole pixel in the 43px box. Keep the pitch 8. */
