@@ -385,10 +385,12 @@ function readLook(detail: Detail, opts: ExportOpts): Look {
 const turnOf = (it: Item, look: Look) =>
   -(it.rot || 0) + (it.type === 'fence' ? 0 : tiltOf(it.id) * look.lean);
 
-/** Whether a card casts a shadow: not stickers, fences, drawings, cut-outs or a
- *  faded sticky (noTwin() in canvas/items.ts). Archives and folders do. */
+/** Whether a card casts a shadow: not stickers, fences, drawings, cut-outs, a
+ *  faded sticky (noTwin() in canvas/items.ts) or a stroke of paint (items.css).
+ *  Archives and folders do. */
 const casts = (it: Item) => it.type !== 'sticker' && it.type !== 'fence' && it.type !== 'drawing'
-  && it.meta?.bare !== true && !(it.type === 'note' && itemFaded(it));
+  && !(it.type === 'swatch' && document.documentElement.dataset.whimsy === '0')
+  &&it.meta?.bare !== true && !(it.type === 'note' && itemFaded(it));
 
 /**
  * Every shadow before any card, as the board's underlay, so none falls across a
@@ -745,12 +747,14 @@ async function paintSwatch({ ctx, it, w, h, look, scale }: Paint) {
   const daub = tier === '0'
     ? await loadImage(/^url\("(.*)"\)$/.exec(readToken('--daub'))?.[1] ?? null) : null;
   ctx.save();
-  ctx.fillStyle = daub ? look.card : hex;
-  roundRect(ctx, -w / 2, -h / 2, w, h, r);
-  ctx.fill();
+  if (!daub) {
+    ctx.fillStyle = hex;
+    roundRect(ctx, -w / 2, -h / 2, w, h, r);
+    ctx.fill();
+  }
   ctx.textBaseline = 'middle';
   if (daub) {
-    const pw = w - 13 * u, ph = h - 42 * u;
+    const pw = w - 2 * u, ph = h - 2 * u;
     const ink = document.createElement('canvas');
     ink.width = Math.max(1, Math.round(pw));
     ink.height = Math.max(1, Math.round(ph));
@@ -759,11 +763,11 @@ async function paintSwatch({ ctx, it, w, h, look, scale }: Paint) {
     ix.globalCompositeOperation = 'source-in';
     ix.fillStyle = hex;
     ix.fillRect(0, 0, ink.width, ink.height);
-    ctx.drawImage(ink, -pw / 2, -h / 2 + 11 * u, pw, ph);
-    ctx.fillStyle = look.ink;
+    ctx.drawImage(ink, -pw / 2, -ph / 2, pw, ph);
+    ctx.fillStyle = swatchInk(hex);
     ctx.font = `${11 * u}px ${look.body}`;
     ctx.textAlign = 'center';
-    ctx.fillText(hex.toUpperCase(), 0, h / 2 - 16.5 * u);
+    ctx.fillText(hex.toUpperCase(), 0, h * 0.37 - 6 * u);
   } else if (tier === '2') {
     const size = Math.min(w * 0.4, h * 0.35);
     ctx.fillStyle = swatchInk(hex);

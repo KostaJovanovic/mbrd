@@ -423,8 +423,8 @@
   stroke-linecap: round;
 }
 
-/* Swatch card: the colour edge to edge with its number on a label (Middle), a
-   stroke of it on paper (Softish), or the number set huge on it (Harsh). Sized by
+/* Swatch card: the colour edge to edge with its number on a label (Middle), one
+   stroke of paint and no card (Softish), or the number set huge on it (Harsh). Sized by
    the card, so it keeps its proportions. paintSwatch() (ui/snapshot.ts) draws the
    same for a picture. */
 .swatch-card {
@@ -473,14 +473,22 @@
 :root {
   --daub: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='226' height='174' preserveAspectRatio='none' viewBox='0 0 226 174'%3E%3Cpath d='M84 0L202 0L204 3L206 4L208 6L209 6L216 14L217 19L215 22L215 24L216 26L215 30L216 32L213 35L217 35L218 36L219 36L222 39L224 43L226 46L226 71L225 71L222 74L223 78L221 78L222 79L220 80L220 81L223 84L222 88L224 91L225 91L225 93L224 93L223 97L222 97L222 98L219 100L219 101L222 104L223 104L225 107L222 109L222 110L220 111L219 112L213 114L204 115L208 121L209 123L208 125L208 128L209 130L210 131L210 132L213 134L211 141L209 142L208 144L206 144L206 146L204 146L202 148L198 149L198 150L197 150L197 151L196 151L196 152L193 153L193 154L176 155L176 158L179 161L179 164L174 168L172 169L171 170L169 170L168 171L159 172L156 173L142 173L130 171L121 170L110 170L105 169L95 169L81 170L70 170L70 171L64 171L62 172L48 174L37 174L36 173L33 172L31 170L30 167L28 165L29 162L30 161L30 160L31 160L32 159L32 156L30 153L33 150L28 151L8 151L4 149L0 143L0 121L2 119L4 119L5 118L7 118L9 116L10 116L6 111L4 106L0 104L0 96L2 95L3 91L5 88L9 87L9 86L11 86L11 85L12 85L12 84L10 83L9 81L8 81L0 73L0 49L1 49L1 48L3 48L4 46L4 45L3 44L3 43L2 43L3 42L5 42L5 41L7 41L11 40L15 40L12 37L11 31L9 30L5 26L5 23L6 20L7 20L8 18L10 17L10 16L11 17L11 16L13 16L13 15L14 15L17 11L19 11L20 9L25 7L25 6L28 6L28 5L31 5L30 4L43 2L48 2L52 3L62 3L74 1L81 1z'/%3E%3C/svg%3E");
 }
-:root[data-whimsy="0"] .swatch-paint {
-  position: static;
-  flex: 1;
-  min-height: 0;
-  margin: 11cqmin 6.5cqmin 0;
+/* The stroke is the whole of it: no card, and so no card's shadow or hover ring. */
+:root[data-whimsy="0"] .swatch-card { background: none; }
+:root[data-whimsy="0"] :is(.item, .item-shadow)[data-type="swatch"],
+:root[data-whimsy="0"] :is(.feed-tile:has(> .feed-swatch), .swatch-alone) {
   background: none;
   box-shadow: none;
-  /* The edge a white stroke needs on white paper. */
+}
+:root[data-whimsy="0"] .item[data-type="swatch"] .item-bar { border: 0; background: none; }
+:root[data-whimsy="0"] .item[data-type="swatch"] .item-label { text-align: center; }
+:root[data-whimsy="0"] .item[data-type="swatch"] .item-label-stem { margin-inline: auto; }
+:root[data-whimsy="0"] .swatch-paint {
+  /* Room for its edge, which the card clips. */
+  inset: 1cqmin;
+  background: none;
+  box-shadow: none;
+  /* The edge a white stroke needs on a white board. */
   filter: drop-shadow(0 0 var(--board-hairline) color-mix(in srgb, var(--ink) 30%, transparent));
 }
 :root[data-whimsy="0"] .swatch-paint::before {
@@ -492,13 +500,10 @@
           mask: var(--daub) 0 0 / 100% 100%;
 }
 :root[data-whimsy="0"] .swatch-tag {
-  position: relative;
-  inset: auto;
-  flex: none;
-  align-self: center;
-  margin: 6cqmin 0 7cqmin;
-  padding: 3cqmin 5cqmin;
+  inset: auto 20cqw 13cqh;
+  padding: 0;
   background: none;
+  color: var(--on-swatch);
   font-size: 11cqmin;
   line-height: 12cqmin;
   text-align: center;
