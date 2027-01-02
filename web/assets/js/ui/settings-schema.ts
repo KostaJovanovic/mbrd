@@ -621,7 +621,7 @@ export const SECTIONS: Section[] = [
       // The two face menus.
       { id: 'appearance-type', type: 'slot', advanced: true },
       // A phone cannot drop files, so it has its own wording.
-      { id: 'type-hint', type: 'hint', advanced: true, tip: 'Add your own font',
+      { id: 'type-hint', type: 'hint', advanced: true, tip: 'Add font',
         text: ctx => (ctx.mobile
           ? 'Add your own face with Add, then Files: a .woff2, .ttf or .otf.'
           : 'Drop a .woff2, .ttf or .otf on the board to add your own face.') },
