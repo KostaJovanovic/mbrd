@@ -291,7 +291,7 @@
   .side-panel { columns: 2; column-gap: 12px; }
   .side-col { break-before: column; }
   /* Board's stands beside the sections either side of it, not after them. */
-  .side-panel:first-child:not([hidden]) {
+  .side-panel:first-child:is(:not([hidden]), .is-swiping > *) {
     display: grid;
     grid-template: auto auto auto 1fr / repeat(2, minmax(0, 1fr));
   }

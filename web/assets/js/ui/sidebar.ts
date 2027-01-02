@@ -8,8 +8,9 @@ import { VERSION } from '../version.js';
 import { camel, el, heldSideways } from '../util.ts';
 import { readPref, writePref } from '../prefs.ts';
 import { runCommand } from '../notify.ts';
-import { paintPanel } from './panel.ts';
+import { paintPanel, showTab } from './panel.ts';
 import { touchSliders } from './controls.ts';
+import { swipeTabs } from './tab-swipe.ts';
 import { baseMs, reducedMotion } from '../canvas/viewport.ts';
 import type { Viewport } from '../canvas/viewport.ts';
 import { paintTitleField, wireTitleField } from './board-title.ts';
@@ -112,6 +113,7 @@ export function initSidebar(cmds: SidebarCommands, viewport: Viewport | null = n
     sliderFocus.begin(e.target as Element | null, e.pointerId);
   });
   touchSliders(sidebar!, (input, id) => sliderFocus.begin(input, id));
+  swipeTabs(sidebar!, sidebar!.querySelector<HTMLElement>('.side-body')!, showTab);
   const endSliderFocus = (e: PointerEvent) => sliderFocus.end(e.pointerId);
   globalThis.addEventListener('pointerup', endSliderFocus);
   globalThis.addEventListener('pointercancel', endSliderFocus);

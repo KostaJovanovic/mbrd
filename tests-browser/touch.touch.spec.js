@@ -46,6 +46,44 @@ test('a phone has a wallpaper at Full only', async ({ app }) => {
   }
 });
 
+test('a finger going sideways changes the sidebar\'s tab, and stops at both ends', async ({ app }) => {
+  await app.locator('#menu-btn').click();
+  await expect(app.locator('#sidebar')).toHaveCSS('opacity', '1');
+  const touch = await fingers(app);
+  const open = app.locator('#sidebar .side-tab.is-on');
+  const swipe = async (from, dx, dy = 0) => {
+    await touch.start([from]);
+    await touch.glide([from], [{ x: from.x + dx, y: from.y + dy }]);
+    await touch.end();
+    await expect(app.locator('#sidebar .is-swiping')).toHaveCount(0);
+  };
+  // From the middle of a row that is a button: a swipe never presses it.
+  const row = await app.locator('#panel-board [data-cmd="library"]').boundingBox();
+  const at = { x: row.x + row.width / 2, y: row.y + row.height / 2 };
+  await swipe(at, 120);
+  await expect(open).toHaveText('Board');
+  await swipe(at, -30, 200);
+  await expect(open).toHaveText('Board');
+  await swipe(at, -120);
+  await expect(open).toHaveText('Look');
+
+  const whimsy = app.locator('#opt-whimsy');
+  const was = await whimsy.inputValue();
+  const bar = await whimsy.boundingBox();
+  await swipe({ x: bar.x + bar.width / 2, y: bar.y + bar.height / 2 }, was === '0' ? 120 : -120);
+  await expect(open).toHaveText('Look');
+  expect(await whimsy.inputValue()).not.toBe(was);
+
+  const tabs = await app.locator('#tab-look').boundingBox();
+  const strip = { x: tabs.x + tabs.width / 2, y: tabs.y + tabs.height / 2 };
+  for (const [dx, name] of [[-120, 'Settings'], [-120, 'Settings'], [120, 'Look'], [120, 'Board'], [120, 'Board']]) {
+    await swipe(strip, dx);
+    await expect(open).toHaveText(name);
+  }
+  await expect(app.locator('dialog[open]')).toHaveCount(0);
+  await expect(app.locator('#sidebar .side-panel:visible')).toHaveCount(1);
+});
+
 test.describe('the canvas on a phone', () => {
   test.beforeEach(async ({ app }) => {
     await app.evaluate(() => window.mbrd.cmds.setBoardMode('desktop'));

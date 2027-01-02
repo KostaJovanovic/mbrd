@@ -113,7 +113,7 @@ function onTabKey(e: KeyboardEvent) {
 }
 
 /** Show one tab. Roving tabindex, so the strip is one stop in the tab order. */
-function showTab(id: string) {
+export function showTab(id: string) {
   if (!tabs.has(id)) return;
   currentTab = id;
   for (const [key, { tab, panel }] of tabs) {

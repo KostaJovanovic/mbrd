@@ -362,6 +362,12 @@ dialog > .sheet-head { padding: 0 0 10px; }
 /* Always a scrollbar, so tabs do not shift sideways; the track is drawn since
    a short tab has no thumb. */
 #sidebar .side-body { overflow: hidden scroll; }
+/* Sideways is a swipe between the tabs (ui/tab-swipe.ts). On both: the scroller
+   does not pass its own on to what is around it. */
+#sidebar, #sidebar .side-body { touch-action: pan-y; }
+/* While one is on, every tab is there, in one place; the script sets them apart. */
+.side-body.is-swiping { display: grid; align-items: start; }
+.side-body.is-swiping > .side-panel { display: block; grid-area: 1 / 1; }
 /* The tabs' own line is there already. Landscape has none (landscape.css). */
 #sidebar { --edge-top: none; }
 #sidebar .side-body::-webkit-scrollbar-track {

@@ -12,6 +12,10 @@ const ZOOM_MAX = 8;
 const ZOOM_CLICK = 2.5;
 /** Movement past this, in screen pixels, makes a press a drag and not a click. */
 export const DRAG_SLOP = 6;
+/** How far a finger has to travel sideways, in screen pixels, to be a swipe. */
+export const SWIPE_MIN = 60;
+/** A lift faster than this, in px/ms, steps however short the swipe. */
+export const SWIPE_FLICK = 0.5;
 /** The thrown pan's decay, its least throw and its stop, in seconds and px/s: the board's glide (canvas/viewport.ts). */
 const GLIDE_TAU = 0.34;
 const GLIDE_MIN = 120;

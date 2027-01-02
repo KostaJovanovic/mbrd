@@ -12,7 +12,7 @@ import { copyItems } from '../clipboard.ts';
 import { copyPicture } from './copy-picture.ts';
 import { openAnchored, menuButton } from './menu.ts';
 import type { MenuEntry } from './menu.ts';
-import { attachZoomPan, cssEase, DRAG_SLOP, give } from './zoom-pan.ts';
+import { attachZoomPan, cssEase, DRAG_SLOP, give, SWIPE_FLICK, SWIPE_MIN } from './zoom-pan.ts';
 import { openExternal } from './leaving.ts';
 import { displayURLReady, ensureDisplay } from '../canvas/display.ts';
 import { travelMs, fastMs, baseMs } from '../canvas/viewport.ts';
@@ -349,9 +349,6 @@ export function initViewer(commands?: ViewerCommands) {
 /** The two edge buttons, built by wireSteps(). */
 let stepBtns: HTMLButtonElement[] = [];
 
-/** How far a finger has to travel sideways, in screen pixels, to be a swipe. */
-const SWIPE_MIN = 60;
-
 /**
  * Previous and next viewable item: the arrow keys, two edge buttons, and a
  * swipe on an unzoomed picture. Never while a document is being written, nor
@@ -453,9 +450,6 @@ type Swipe = {
   id: number, x: number, y: number, on: boolean, dead: boolean, shown: number,
   dx: number, v: number, t: number, prev: string | null, next: string | null,
 };
-
-/** A lift faster than this, in px/ms, steps however short the swipe. */
-const SWIPE_FLICK = 0.5;
 
 /** A swipe that did not go far enough, the picture eased back to the middle. */
 function swipeBack(pic: HTMLElement | null) {
