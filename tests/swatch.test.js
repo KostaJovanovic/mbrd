@@ -11,6 +11,7 @@ import {
   swatchHex, swatchInk, SWATCH_DEFAULT, defaultSize, hasRenderer,
 } from '../web/assets/js/canvas/renderers.ts';
 import { contrast } from '../web/assets/js/color.ts';
+import { colourFormats } from '../web/assets/js/ui/swatch-box.ts';
 import { fresh } from './state-fixtures.js';
 
 beforeEach(() => {
@@ -52,6 +53,24 @@ test('what is written on a swatch is readable on every grey', () => {
     const hex = '#' + v.toString(16).padStart(2, '0').repeat(3);
     assert.ok(contrast(hex, swatchInk(hex)) >= 3, `${swatchInk(hex)} on ${hex}`);
   }
+});
+
+test('a colour is written right in each format, greys included', () => {
+  const of = hex => Object.fromEntries(colourFormats(hex));
+  assert.deepEqual(of('#3f6f69'), {
+    HEX: '#3F6F69', RGB: 'rgb(63, 111, 105)', HSL: 'hsl(173, 28%, 34%)', HSB: '173°, 43%, 44%',
+    // Edge's own oklch(from #3f6f69 l c h): 0.50566 0.0534389 185.43.
+    CMYK: '43%, 0%, 5%, 56%', OKLCH: 'oklch(50.6% 0.053 185.4)',
+  });
+  assert.deepEqual(of('#000000'), {
+    HEX: '#000000', RGB: 'rgb(0, 0, 0)', HSL: 'hsl(0, 0%, 0%)', HSB: '0°, 0%, 0%',
+    CMYK: '0%, 0%, 0%, 100%', OKLCH: 'oklch(0% 0 0)',
+  });
+  assert.deepEqual(of('#ffffff'), {
+    HEX: '#FFFFFF', RGB: 'rgb(255, 255, 255)', HSL: 'hsl(0, 0%, 100%)', HSB: '0°, 0%, 100%',
+    CMYK: '0%, 0%, 0%, 0%', OKLCH: 'oklch(100% 0 0)',
+  });
+  assert.equal(of('#ff0000').HSL, 'hsl(0, 100%, 50%)');
 });
 
 // ---------------------------------------------------------------------------

@@ -426,6 +426,8 @@
   #board-details { padding-bottom: 14px; }
   /* Its cards have the padding. */
   :is(#credits, #export-opts, #cloud-box) { padding: 0; }
+  #swatch-box { flex-direction: row; }
+  .swatch-sheet { max-height: calc(100dvh - 12px); overflow: hidden auto; }
   /* The people at the left, and at the right what there is to press. */
   #collab-box[open] {
     display: grid;

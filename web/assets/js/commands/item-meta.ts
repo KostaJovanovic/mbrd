@@ -25,6 +25,7 @@ import { isTurning, rotateModel } from '../canvas/model.ts';
 import { nodeFor } from '../canvas/items.ts';
 import { frameOnScreen } from '../canvas/poster.ts';
 import { canEdit, canView, openViewer, openViewerAmong } from '../ui/viewer.ts';
+import { openSwatch } from '../ui/swatch-box.ts';
 import { canEditPicture, openDarkroom } from '../ui/darkroom.ts';
 import { resetSize } from '../ui/board-actions.ts';
 import { canOpenOutside, dragOut, openOutside } from '../ui/outside.ts';
@@ -64,8 +65,9 @@ export function itemMetaCommands() {
     // The card's box goes along, so a picture can grow out of it.
     openViewer: (id: string) => {
       if (canView(id)) openViewer(id, { thumb: nodeFor(id)?.getBoundingClientRect() ?? null });
+      else void openSwatch(id);
     },
-    canViewItem: (id: string) => canView(id),
+    canViewItem: (id: string) => canView(id) || byId(id)?.type === 'swatch',
     /** Open these N: the viewer on the first in reading order, its steps held to them. */
     viewableSelected: () => [...selection].filter(canView).length,
     openSelection: () => openViewerAmong(selection,

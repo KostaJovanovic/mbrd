@@ -39,6 +39,7 @@ import {
 import { armedSticker, disarm } from './sticker-window.ts';
 import { readFacts } from './card-facts.ts';
 import { openViewer, canView } from './viewer.ts';
+import { openSwatch } from './swatch-box.ts';
 import { openTv } from './tv.ts';
 import { openPanel as openHeaderPanel } from './mobile-header.ts';
 import { unpackItem } from '../import/unpack.ts';
@@ -579,6 +580,7 @@ function wireOpen(t: Tile) {
   const child = childOf(t.item);
   if (child) { actAsButton(t.el, () => { if (!timelinePlaying()) enterBoard(child); }); return; }
   if (isTv(t.item)) { actAsButton(t.el, openTv); return; }
+  if (t.kind === 'swatch') { actAsButton(t.el, () => { void openSwatch(t.item.id); }); return; }
   if (!OPENS.has(t.kind) || !canView(t.item.id)) return;
   actAsButton(t.el, () => openViewer(t.item.id, { thumb: t.el.getBoundingClientRect() }));
 }

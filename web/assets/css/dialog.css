@@ -18,10 +18,51 @@
 }
 #ask::backdrop, #update-box::backdrop, #app-box::backdrop, #cloud-box::backdrop, #collab-box::backdrop, #credits::backdrop, #inventory::backdrop, #board-details::backdrop, #link-props::backdrop,
 #shortcuts::backdrop, #export-opts::backdrop, #collage::backdrop, #cutouts::backdrop, #cut-editor::backdrop,
-#darkroom::backdrop, #pick::backdrop, #viewer::backdrop {
+#darkroom::backdrop, #pick::backdrop, #viewer::backdrop, #swatch-box::backdrop {
   /* A tint, no blur: a blur is redone on every frame of a crop drag. */
   background: color-mix(in srgb, var(--scrim) 34%, transparent);
 }
+/* ── A swatch ── the card by itself, as a note is in #compose, and its colours on a
+   sheet under it (ui/swatch-box.ts). */
+#swatch-box {
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  max-width: calc(100vw - 32px);
+  margin: auto;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  overflow: visible;
+  outline: none;
+  animation: ask-in var(--dur-base) var(--ease-back);
+}
+#swatch-box[open] { display: flex; }
+/* What the card reads off .item on the board. */
+.swatch-alone {
+  --own-radius: var(--radius);
+  --board-hairline: var(--hairline);
+  flex: none;
+  border-radius: var(--own-radius);
+  box-shadow: var(--item-shadow);
+}
+.swatch-sheet {
+  width: min(320px, calc(100vw - 32px));
+  padding: 14px 16px 10px;
+  border: var(--hairline) solid var(--panel-edge);
+  border-radius: var(--leaf);
+  background: var(--paper-card);
+  box-shadow: var(--shadow-2);
+}
+.swatch-sheet .sheet-head { padding: 0 0 8px; }
+.swatch-sheet .sheet-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Its glyph over the rows' own. */
+.swatch-sheet .sheet-close { margin-right: calc((16px - var(--icon-button)) / 2); }
+.swatch-sheet .btn-row { margin: 0 -10px; }
+.swatch-sheet .btn-row button { width: 100%; text-align: left; }
+.swatch-kind { flex: none; width: 58px; font-size: var(--t-small); color: var(--ink-3); }
+.swatch-value { flex: 1; min-width: 0; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 :is(#ask, #update-box, #app-box) p {
   margin: 0 0 18px;
   font-size: var(--t-body);

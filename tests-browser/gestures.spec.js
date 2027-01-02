@@ -39,6 +39,24 @@ test('a swatch says its number once, and a name of its own under it', async ({ a
   expect(over.y + over.height).toBeLessThanOrEqual(under.y + 1);
 });
 
+test('a double-clicked swatch opens with its colour to copy, and Escape shuts it', async ({ app }) => {
+  await app.evaluate(() => {
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async t => { window.copied = t; } } });
+  });
+  await cmd(app, 'addSwatchOf', '#3f6f69');
+  const { id } = (await items(app)).at(-1);
+  const at = await app.locator(`#world .item[data-id="${id}"]`).boundingBox();
+  await app.mouse.dblclick(at.x + at.width / 2, at.y + at.height / 3);
+  const box = app.locator('#swatch-box');
+  await expect(box.locator('.swatch-alone .swatch-hex')).toHaveText('#3F6F69');
+  await box.getByRole('button', { name: 'rgb(63, 111, 105)' }).click();
+  expect(await app.evaluate(() => window.copied)).toBe('rgb(63, 111, 105)');
+  await expect(box.locator('#toast')).toContainText('Copied rgb(63, 111, 105)');
+  await app.keyboard.press('Escape');
+  await expect(box).toHaveCount(0);
+  await expect(app.locator('#toast'), 'back on the page').toHaveCount(1);
+});
+
 test('a press that wanders less than the slop is a click, not a move', async ({ app }) => {
   const id = await sticker(app, 0, -150);
   await cmd(app, 'selectAll');
