@@ -10,7 +10,10 @@ Status: both Workers are linked to this repository, so one push updates both add
 board move is on since 2026-12-30, before the domain changes accounts, by the maintainer's
 decision: the old address asks people with boards to bring them over and sends everybody
 else straight on (`MOVING` in `web/assets/js/storage/cloud/config.ts`, `ui/moving.ts`;
-`npm run test:browser -- moving.spec.js` tests it).
+`npm run test:browser -- moving.spec.js` tests it). For somebody who
+goes straight to mbrd.app, its board list has Find old boards, which asks the old address
+for what this browser keeps there; the card goes once it has been used. Take it out of
+`ui/library.ts` when most people have moved.
 
 ## Before
 

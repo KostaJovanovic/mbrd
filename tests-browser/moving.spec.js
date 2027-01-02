@@ -173,6 +173,55 @@ test('a board the new address cannot take keeps the person at the old one', asyn
   expect(await page.evaluate(() => localStorage.getItem('mbrd.movedAll'))).toBe(null);
 });
 
+test('Find old boards at the new address brings them in beside what is there, once', async ({ sites }) => {
+  const page = await sites.newPage();
+  await twoBoards(page);
+  await page.goto(NEW);
+  await booted(page);
+  const here = await note(page, 0, 0, 'made here');
+  await page.evaluate(() => localStorage.setItem('mbrd.wheelMode', 'scroll'));
+  await cmd(page, 'library');
+  const card = page.locator('.library-foot button', { hasText: 'Find old boards' });
+  const tab = sites.waitForEvent('page');
+  await card.click();
+  const there = await tab;
+  await expect(page.locator('#toast')).toContainText('Brought back 2 boards', { timeout: 40_000 });
+  await expect.poll(() => there.isClosed()).toBe(true);
+  await expect(page.locator('#library .library-card')).toHaveCount(3);
+  await expect(card, 'asked once, the card goes').toHaveCount(0);
+  expect(await notes(page), 'the board on screen stays').toEqual([here]);
+  expect(await page.evaluate(() => localStorage.getItem('mbrd.wheelMode')), 'and so do the settings').toBe('scroll');
+
+  // Asked again, as in a browser that forgot: nothing comes twice.
+  await page.evaluate(() => localStorage.removeItem('mbrd.askedOldSite'));
+  await page.reload();
+  await booted(page);
+  await cmd(page, 'library');
+  await card.click();
+  await expect(page.locator('#toast')).toContainText('No other boards', { timeout: 40_000 });
+  await expect(page.locator('#library .library-card')).toHaveCount(3);
+  // The old address still has its own.
+  await page.goto(OLD + '#stay');
+  await booted(page);
+  expect(await shelf(page)).toHaveLength(2);
+});
+
+test('Find old boards with an empty old address, and with its tab closed half way', async ({ sites }) => {
+  const page = await sites.newPage();
+  await page.goto(NEW);
+  await booted(page);
+  await cmd(page, 'library');
+  const card = page.locator('.library-foot button', { hasText: 'Find old boards' });
+  let tab = sites.waitForEvent('page');
+  await card.click();
+  await (await tab).close();
+  await expect(page.locator('#toast')).toContainText('Nothing was lost');
+  await expect(card, 'it can be tried again').toHaveCount(1);
+  await card.click();
+  await expect(page.locator('#toast')).toContainText('No other boards', { timeout: 40_000 });
+  await expect(card).toHaveCount(0);
+});
+
 test('Not now, and a new tab closed half way, leave everything where it is', async ({ sites }) => {
   const page = await sites.newPage();
   const { second } = await twoBoards(page);

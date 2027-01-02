@@ -23,6 +23,7 @@ import { kindsOf, kindsText } from './inventory.ts';
 import { isMenuOpen, menuButton, openAnchored } from './menu.ts';
 import type { MenuAnchor } from './menu.ts';
 import { connectCloud } from './cloud-connect.ts';
+import { bringFromOldSite, mayAskOldSite } from './moving.ts';
 import { isLeftOut, keepAll, readCard, remoteBoards, syncFor } from '../storage/cloud/sync.ts';
 import type { RemoteBoard } from '../storage/cloud/sync.ts';
 import type { ShareProvider } from '../storage/cloud/provider.ts';
@@ -700,7 +701,11 @@ function foot() {
   if (mayHideBoards()) {
     bar.append(footCard('i-find', 'Find old boards', 'Boards from before mbrd was installed again', () => {
       void findOldBoards().then(more => { if (more) return render(); });
-    }));
+    }, 'Old boards'));
+  } else if (mayAskOldSite()) {
+    bar.append(footCard('i-find', 'Find old boards', 'Boards this browser kept at mbrd.valjdakosta.com', () => {
+      void bringFromOldSite().then(more => { if (more) return render(); });
+    }, 'Old boards'));
   }
   void (async () => {
     const mine = renderToken;

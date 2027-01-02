@@ -1756,6 +1756,18 @@ export function receiveEverything(file: Blob): Promise<number> {
   });
 }
 
+/** One of those files, asked for from the board list: its boards and cut-outs, filed
+ *  beside what is here. The board on screen and the settings stay. */
+export function receiveBoards(file: Blob): Promise<{ came: number, missed: number }> {
+  return bringTurn(async () => {
+    if (notUsersBoard()) throw new Error('this board is not one of yours');
+    const { boards, cuts, open } = await readTransfer(file);
+    const { missed, came } = await fileMoved({ boards, open }, () => {});
+    if (cuts) await bringCutouts(cuts.box, cuts.pictures);
+    return { came, missed: missed.length };
+  });
+}
+
 /** A transfer file, opened. Every board is filed as a new one and nothing here is
  *  written over; then the board that was on screen there is opened. */
 async function bringTransfer(file: File, ref: DocumentRef | null): Promise<boolean> {
