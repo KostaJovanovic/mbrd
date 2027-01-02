@@ -16,12 +16,10 @@ export const FAMILIES = [
 ] as const;
 export type Family = typeof FAMILIES[number];
 
-/** How many pictures each family has, `<family>-1` up: PHOTOS says what they are. */
-export const PIECES =
-  // SAFETY: the entries are FAMILIES mapped one to one, so every Family is a key.
-  Object.freeze(Object.fromEntries(
-  FAMILIES.map(f => [f, Object.keys(PHOTOS).filter(name => name.startsWith(`${f}-`)).length]),
-)) as Readonly<Record<Family, number>>;
+/** The numbers of each family's pictures, lowest first. One taken out leaves a gap: a number is in people's boards. */
+export const PIECES: Readonly<Record<string, readonly number[]>> = Object.freeze(Object.fromEntries(
+  FAMILIES.map(f => [f, Object.keys(PHOTOS).filter(name => name.startsWith(`${f}-`)).map(name => Number(name.slice(f.length + 1)))]),
+));
 
 /** What a picture is called on screen: a name several share is numbered, `Magnolia-1` up, in the order of PHOTOS. */
 export function photoName(photo: string): string {
@@ -48,7 +46,7 @@ export function pieceByName(name: string): { family: Family, n: number } | null 
   const m = /^([a-z]+)-(\d+)$/.exec(name);
   if (!m || !isFamily(m[1])) return null;
   const n = Number(m[2]);
-  return n >= 1 && n <= PIECES[m[1]] ? { family: m[1], n } : null;
+  return PIECES[m[1]].includes(n) ? { family: m[1], n } : null;
 }
 
 /** Where a board's own pictures go on the sheet, by how many there are up to eight: x, y, width and height, the big low one
@@ -267,7 +265,7 @@ export function piecesFrom(first: Family): string[] {
   };
   const wheel = from(FAMILIES.slice(0, 7)), plain = from(FAMILIES.slice(7));
   return (plain.includes(first) ? [...plain, ...wheel] : [...wheel, ...plain])
-    .flatMap(f => Array.from({ length: PIECES[f] }, (_, i) => `${f}-${i + 1}`));
+    .flatMap(f => PIECES[f].map(n => `${f}-${n}`));
 }
 
 /** The family a palette's accent belongs to. */
@@ -338,5 +336,7 @@ function hash32(s: string) {
 
 /** The arrangement a board lands on within a family: the same every time it opens. */
 export function pieceFor(seed: string, family: Family): number {
-  return (hash32(seed + '/' + family) % PIECES[family]) + 1;
+  const all = PIECES[family], hash = hash32(seed + '/' + family), n = hash % all[all.length - 1] + 1;
+  // Counted with the gaps in, so taking a picture out changes only the boards that had it.
+  return all.includes(n) ? n : all[hash % all.length];
 }

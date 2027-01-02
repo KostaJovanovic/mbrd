@@ -289,7 +289,7 @@ palette.
 
 Cut-out photographs of flowers, leaves, feathers and stones that come in from the
 window's left and right edges, over the paper and under the cards. The right side
-is the left one mirrored. There are 78, and a board can have its own.
+is the left one mirrored. There are 75, and a board can have its own.
 
 - **Each palette starts on its own**: Neutral a magnolia, Papyrus a pincushion
   protea, Absinthe a monstera, Tea rose an orchid, Orca cornflowers. Dynamic

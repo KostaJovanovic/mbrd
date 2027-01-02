@@ -51,15 +51,15 @@ test('a board lands on the same arrangement every time, inside its family', () =
   for (const family of FAMILIES) {
     const n = pieceFor('brd-abc', family);
     assert.equal(pieceFor('brd-abc', family), n);
-    assert.ok(n >= 1 && n <= PIECES[family], `${family}: ${n}`);
+    assert.ok(PIECES[family].includes(n), `${family}: ${n}`);
   }
 });
 
 test('every piece has a name to be chosen by, and only real pieces can be chosen', () => {
-  const all = FAMILIES.flatMap(f => Array.from({ length: PIECES[f] }, (_, i) => `${f}-${i + 1}`));
+  const all = FAMILIES.flatMap(f => PIECES[f].map(n => `${f}-${n}`));
   assert.deepEqual(Object.keys(PHOTOS).sort(), [...all].sort());
   for (const name of all) assert.ok(pieceByName(name), name);
-  for (const bad of ['', 'pink', 'pink-0', 'pink-99', 'teal-1', 'pink-1x', '../pink-1']) assert.equal(pieceByName(bad), null, bad);
+  for (const bad of ['', 'pink', 'pink-0', 'pink-9', 'pink-99', 'teal-1', 'pink-1x', '../pink-1']) assert.equal(pieceByName(bad), null, bad);
 });
 
 test('no two pictures are called the same on screen', () => {
