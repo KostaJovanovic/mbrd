@@ -313,7 +313,8 @@
   :is(.player-window, .sticker-window, #drawer-window) {
     --icon-button: 44px;
     bottom: var(--side-foot);
-    max-height: calc(100dvh - var(--side-y) - var(--side-foot));
+    --tallest: calc(100dvh - var(--side-y) - var(--side-foot));
+    max-height: var(--tallest);
   }
   :is(.player-window, .sticker-window) { top: var(--side-y); left: auto; right: var(--side-r); }
   :is(.player-window, .sticker-window, #drawer-window) > .sheet-head { padding: 0 0 0 18px; }

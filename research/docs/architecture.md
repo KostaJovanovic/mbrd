@@ -248,8 +248,8 @@ only if nothing has happened since; the drawer holds everything thrown away
 time. Restoring is a **drag** rather than a Restore button, because a deleted
 item remembers where it was and that spot is usually why it was deleted: the
 board has grown into the gap, so the drag is what says where it goes now. Title
-and ghost cards are never filed there: the title card is a singleton with its own
-restore control in the drawer's header, and a dismissed ghost does not come back
+and ghost cards are never filed there: the title card is a singleton that waits in
+the drawer's Special tab, and a dismissed ghost does not come back
 at all.
 
 **A stuck thing travels with what it is stuck to, through both doors.** Deleting
@@ -263,7 +263,8 @@ something somebody wrote, but nothing is lost either way, and what the old rule
 produced was a note left hovering over the gap and re-measured onto whatever
 happened to be underneath it.
 
-The drawer is a panel of the board's **real cards**, three to a shelf. It
+The drawer is a panel of the board's **real cards**, each on a tile, three
+across. It
 stands at the bottom-left and flies in from that edge the way `#sidebar` does
 (which is also what hides it) and, like the sticker pad and the player, it
 cannot be moved or resized. There is no
@@ -275,9 +276,9 @@ same door culling uses) when it scrolls out, with the quality dial setting how
 many may be built per frame, how far ahead of the scroll, and whether a clip
 mounts live or as the still it was already showing.
 
-A shelf slot holds a **pile**, not an entry: the host and everything stamped
+A tile holds a **pile**, not an entry: the host and everything stamped
 `stuckOf` onto it, drawn where they sat on it. Three entries went into the drawer
-and one card stands on the shelf, which is what the restore does anyway. The
+and one card stands on the tile, which is what the restore does anyway. The
 alternative was a note standing on its own beside the photograph it is stuck to,
 where dragging either one back would bring both. Each card is given its real
 world box relative to the pile's bounding box (`placeInPile`, the drawer's

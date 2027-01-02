@@ -1,5 +1,5 @@
-// Drawer: deleted items as cards on a shelf, built with buildItem(). Three per
-// shelf, a stuck pile as one slot, returned by drag. Cards mount lazily as they
+// Drawer: deleted items as cards on tiles, built with buildItem(). A stuck pile
+// is one tile, returned by a drag or a tap. Cards mount lazily as they
 // scroll into view. Draws items from a file somebody else wrote: no innerHTML.
 
 import {
@@ -21,12 +21,9 @@ import type { Viewport } from '../canvas/viewport.ts';
 import type { Item, TrashEntry } from '../board-model.ts';
 import { shownName } from '../board-model.ts';
 
-/** How many cards to a shelf. See the header: dealt, not reflowed. */
-const PER_SHELF = 3;
-
-/** A card's box on a shelf, screen px: three fit a 320px window after padding and gaps. */
+/** A card's box on its tile, screen px: three tiles fit a 320px window. */
 const SLOT_W = 84;
-const SLOT_H = 90;
+const SLOT_H = 84;
 
 /** The same, for the copy that follows the pointer - larger, because it is one. */
 const GHOST_W = 132;
@@ -37,23 +34,25 @@ type Box = { l: number, t: number, w: number, h: number };
 
 /**
  * What a pile takes up, in CSS coordinates (world y points up, so negated).
- * Every item's box: a sticker on a corner hangs half off its host.
+ * Every item's box as it is turned: a sticker on a corner hangs half off its host.
  */
 function pileBox(pile: Pile): Box {
   let l = Infinity, t = Infinity, r = -Infinity, b = -Infinity;
   for (const { item } of pile) {
-    l = Math.min(l, item.x - item.w / 2);
-    r = Math.max(r, item.x + item.w / 2);
-    t = Math.min(t, -item.y - item.h / 2);
-    b = Math.max(b, -item.y + item.h / 2);
+    const turn = (item.rot || 0) * Math.PI / 180;
+    const sin = Math.abs(Math.sin(turn)), cos = Math.abs(Math.cos(turn));
+    const halfW = (item.w * cos + item.h * sin) / 2, halfH = (item.w * sin + item.h * cos) / 2;
+    l = Math.min(l, item.x - halfW);
+    r = Math.max(r, item.x + halfW);
+    t = Math.min(t, -item.y - halfH);
+    b = Math.max(b, -item.y + halfH);
   }
   return { l, t, w: Math.max(1, r - l), h: Math.max(1, b - t) };
 }
 
 /**
  * Size a stage to hold one pile. The pile is scaled, not resized, or a caption
- * and a note's font would clip instead of shrinking. Written mounted or not, so
- * shelves do not jump.
+ * and a note's font would clip instead of shrinking.
  */
 function standPile(stage: HTMLElement, box: Box, boxW: number, boxH: number) {
   const k = Math.min(boxW / box.w, boxH / box.h);
@@ -87,11 +86,9 @@ let button: HTMLElement | null = null;
 let win: HTMLElement | null = null;
 /** The scrolling region inside it. */
 let body: HTMLElement | null = null;
-/** Restore all and Empty, and the Special switch, repainted as the bin changes. */
+/** Restore all and Empty, and the two tabs, repainted as the bin changes. */
 let all: HTMLElement | null = null;
-let specialBtn: HTMLButtonElement | null = null;
-/** The window's name, which says which of the two shelves is on show. */
-let titleEl: HTMLElement | null = null;
+let tabs: HTMLButtonElement[] = [];
 /** Special holds what cannot be thrown away (isKeepsake(), trash.ts). Session only. */
 let special = false;
 
@@ -104,8 +101,8 @@ let ghost: HTMLElement | null = null;
 type Pile = TrashEntry[];
 
 /**
- * One pile's place on a shelf. `stage` is the box that holds the built cards and
- * keeps the slot's height whether or not any are in it - see mount().
+ * One pile's place in the drawer. `stage` is the box that holds the built cards,
+ * and is sized whether or not any are in it - see mount().
  */
 type Slot = { pile: Pile, el: HTMLElement, stage: HTMLElement, live: boolean };
 let slots: Slot[] = [];
@@ -154,7 +151,7 @@ export function initDrawer(viewport: Viewport) {
   bus.on('trash:purged', ({ items, bytes }) => toast(
     `Deleted ${items} ${items === 1 ? 'file' : 'files'} for good${bytes ? `, ${formatBytes(bytes)} freed` : ''}`));
 
-  // Quality is read when the shelves are built, so rebuild.
+  // Quality is read when the tiles are built, so rebuild.
   onQuality(() => { if (win) fill(); });
 
   paintButton();
@@ -172,18 +169,26 @@ function openDrawer() {
   win.setAttribute('aria-label', 'Drawer');
 
   const head = div('sheet-head');
-  const title = div('sheet-title');
-
-  specialBtn = document.createElement('button');
-  specialBtn.type = 'button';
-  specialBtn.className = 'drawer-special';
-  specialBtn.textContent = 'Special';
-  specialBtn.addEventListener('click', () => {
-    special = !special;
-    paintHead();
-    fill();
-    body?.scrollTo({ top: 0 });
+  const strip = div('talk-tabs');
+  strip.setAttribute('role', 'tablist');
+  tabs = ['Drawer', 'Special'].map((name, i) => {
+    const tab = document.createElement('button');
+    tab.type = 'button';
+    tab.className = 'side-tab';
+    tab.textContent = name;
+    tab.setAttribute('role', 'tab');
+    tab.addEventListener('click', () => {
+      // The window stands on its foot: a shorter one would take the tabs down
+      // from under the pointer.
+      if (!special) win?.style.setProperty('--keep', `${win.offsetHeight}px`);
+      special = i === 1;
+      paintHead();
+      fill();
+      body?.scrollTo({ top: 0 });
+    });
+    return tab;
   });
+  strip.append(...tabs);
 
   const close = document.createElement('button');
   close.type = 'button';
@@ -192,8 +197,7 @@ function openDrawer() {
   close.append(icon('i-close'));
   close.addEventListener('click', () => closeDrawer());
 
-  head.append(title, specialBtn, close);
-  titleEl = title;
+  head.append(strip, close);
 
   body = div('drawer-body');
   body.addEventListener('pointerdown', startDrag);
@@ -205,7 +209,7 @@ function openDrawer() {
   special = false;
   paintHead();
   fill();
-  // Their names are on the shelves now, so the mark has done its work.
+  // Their names are on the tiles now, so the mark has done its work.
   seeBinned();
   button?.setAttribute('aria-expanded', 'true');
   showSheet(win);
@@ -217,11 +221,10 @@ export function closeDrawer() {
   win = null;
   body = null;
   all = null;
-  specialBtn = null;
-  titleEl = null;
+  tabs = [];
   special = false;
   // Handed back here: the element stays in the document through the slide-out.
-  clearShelves();
+  clearTiles();
   hideSheet(node);
   button?.setAttribute('aria-expanded', 'false');
 }
@@ -257,66 +260,48 @@ function paintButton() {
 }
 
 // ---------------------------------------------------------------------------
-// The shelves
+// The tiles
 // ---------------------------------------------------------------------------
 
-/** What the drawer is holding, either side of the switch. Keepsakes are absent
- *  from the shelves - there is exactly one place each of them is. */
+/** What the drawer is holding, in each tab. Keepsakes are absent from the
+ *  first - there is exactly one place each of them is. */
 const binned = () => board.trash.filter(t => !isKeepsake(t.item));
 const keepsakes = () => board.trash.filter(t => isKeepsake(t.item));
 
-/** How many things are in the Special half, the title card included. */
-const specialCount = () => keepsakes().length + (isTitleHidden() ? 1 : 0);
-
-/** The window's name, the switch, and the rows under the shelves. */
+/** The tabs, and the two cards at the foot. */
 function paintHead() {
-  // An empty Special shelf has no switch and cannot be on show.
-  const n = specialCount();
-  if (!n) special = false;
-  if (titleEl) titleEl.textContent = special ? 'Special' : 'Drawer';
-  win?.classList.toggle('is-special', special);
-  if (specialBtn) {
-    specialBtn.hidden = !n;
-    specialBtn.classList.toggle('is-on', special);
-    specialBtn.setAttribute('aria-pressed', String(special));
-    specialBtn.title = special
-      ? 'Back to what was thrown away'
-      : `${n} ${n === 1 ? 'thing' : 'things'} kept for good`;
-    specialBtn.setAttribute('aria-label', specialBtn.title);
-  }
+  // An empty Special has no tab and cannot be on show.
+  const any = isTitleHidden() || keepsakes().length > 0;
+  if (!any) special = false;
+  if (!special) win?.style.removeProperty('--keep');
+  tabs.forEach((tab, i) => {
+    const on = special === (i === 1);
+    tab.hidden = i === 1 && !any;
+    tab.classList.toggle('is-on', on);
+    tab.setAttribute('aria-selected', String(on));
+  });
   if (all) all.hidden = special || !binned().length;
 }
 
-/** Build the body. Rebuilt whole: one entry leaving reshuffles every later shelf. */
+/** Build the body, whole: one entry leaving moves every later tile. Special is
+ *  the hidden title card, then the cleaning cards. */
 function fill() {
   if (!body) return;
-  clearShelves();
+  clearTiles();
   body.replaceChildren();
-  if (special) { fillSpecial(); return; }
+  slots = special
+    ? [...(isTitleHidden() ? [titleSlot()] : []), ...keepsakes().map(entry => makeSlot([entry]))]
+    : piles(binned()).map(makeSlot);
 
-  const entries = binned();
-
-  if (!entries.length) {
+  if (!slots.length) {
     const none = div('drawer-none');
     none.textContent = 'Nothing thrown away yet.';
     body.append(none);
     return;
   }
-
-  const stacked = piles(entries);
-  for (let i = 0; i < stacked.length; i += PER_SHELF) {
-    const shelf = div('drawer-shelf');
-    for (const pile of stacked.slice(i, i + PER_SHELF)) {
-      const slot = makeSlot(pile);
-      slots.push(slot);
-      shelf.append(slot.el);
-    }
-    body.append(shelf);
-  }
-
-  const hint = div('drawer-hint');
-  hint.textContent = 'Drag a card back onto the board.';
-  body.append(hint);
+  const grid = div('drawer-grid');
+  grid.append(...slots.map(slot => slot.el));
+  body.append(grid);
 
   watch();
 }
@@ -338,39 +323,6 @@ function allRows() {
 
   rows.append(restore, empty);
   return rows;
-}
-
-/** The Special shelf: the hidden title card, then the cleaning cards. Neither can be emptied. */
-function fillSpecial() {
-  if (!body) return;
-  const kept = keepsakes();
-  const titleGone = isTitleHidden();
-
-  if (!kept.length && !titleGone) {
-    const none = div('drawer-none');
-    none.textContent = 'Nothing kept.';
-    body.append(none);
-    return;
-  }
-
-  const cells: HTMLElement[] = [];
-  if (titleGone) {
-    const slot = titleSlot();
-    slots.push(slot);
-    cells.push(slot.el);
-  }
-  for (const entry of kept) {
-    const slot = makeSlot([entry]);
-    slots.push(slot);
-    cells.push(slot.el);
-  }
-  for (let i = 0; i < cells.length; i += PER_SHELF) {
-    const shelf = div('drawer-shelf');
-    shelf.append(...cells.slice(i, i + PER_SHELF));
-    body.append(shelf);
-  }
-
-  watch();
 }
 
 /**
@@ -449,16 +401,14 @@ function makeSlot(pile: Pile): Slot {
   const stage = div('drawer-card');
   standPile(stage, pileBox(pile), SLOT_W, SLOT_H);
 
-  const when = div('drawer-when');
-  when.textContent = ago(entry.at);
+  const tile = div('drawer-tile');
+  tile.append(stage);
 
-  node.append(stage, when);
-  const by = binnerOf(entry);
-  if (by) {
-    const who = div('drawer-who');
-    who.textContent = who.title = by;
-    node.append(who);
-  }
+  // Who first: a long name is cut, and the age is the part to lose.
+  const when = div('drawer-when');
+  when.textContent = [binnerOf(entry), ago(entry.at)].filter(Boolean).join(', ');
+
+  node.append(tile, when);
   return { pile, el: node, stage, live: false };
 }
 
@@ -522,7 +472,7 @@ function drop(slot: Slot) {
   slot.stage.replaceChildren();
 }
 
-function clearShelves() {
+function clearTiles() {
   watcher?.disconnect();
   watcher = null;
   cancelAnimationFrame(building);

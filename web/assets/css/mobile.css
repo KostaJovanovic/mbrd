@@ -1351,8 +1351,8 @@
   #toast { bottom: calc(calc(12px + max(env(safe-area-inset-bottom), var(--dock))) + var(--bar-h) + 12px); }
   /* Lifted clear of the button row it opens from. */
   #drawer-window {
-    width: min(360px, calc(100vw - 24px));
-    max-height: min(60vh, 460px);
+    width: min(400px, calc(100vw - 24px));
+    --tallest: min(60vh, 500px);
     left: calc(12px + env(safe-area-inset-left));
     bottom: calc(calc(12px + max(env(safe-area-inset-bottom), var(--dock))) + var(--bar-h) + 10px);
   }

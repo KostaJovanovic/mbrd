@@ -216,7 +216,7 @@ test('Find old boards with an empty old address, and with its tab closed half wa
   await booted(page);
   await cmd(page, 'library');
   const card = page.locator('.library-foot button', { hasText: 'Find old boards' });
-  let tab = sites.waitForEvent('page');
+  const tab = sites.waitForEvent('page');
   await card.click();
   await (await tab).close();
   await expect(page.locator('#toast')).toContainText('Nothing was lost');

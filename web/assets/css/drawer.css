@@ -172,10 +172,15 @@
   left: calc(16px + env(safe-area-inset-left));
   bottom: calc(14px + max(env(safe-area-inset-bottom), var(--dock)));
   width: min(400px, calc(100vw - 32px));
-  max-height: min(68vh, 560px);
+  container-type: inline-size;
+  --tallest: min(68vh, 560px);
+  max-height: var(--tallest);
+  /* As tall as the tab it came from (ui/drawer.ts). */
+  min-height: min(var(--keep, 0px), var(--tallest));
   overflow: hidden;
   transform: translateX(calc(-100% - 22px));
 }
+#drawer-window > .sheet-head { padding-left: 16px; }
 /* Card being dragged out -- window steps back but stays open so it can
    catch a cancel drop. */
 #drawer-window.is-lifting {
@@ -191,92 +196,59 @@
   transition: opacity var(--dur-base) var(--ease), visibility 0s var(--dur-base);
 }
 
-/* The switch to the Special shelf, filled while that shelf is the one on show. */
-.drawer-special {
-  flex: none;
-  height: 28px;
-  padding: 0 10px;
-  border: 0;
+/* Restore all and Empty: a card each, as at the foot of the board list. */
+.drawer-all { flex: none; display: flex; gap: 8px; padding: 8px 18px 18px; }
+.drawer-all[hidden] { display: none; }
+.drawer-all.btn-row button {
+  flex: 1;
+  justify-content: center;
+  gap: 8px;
+  min-height: 52px;
+  padding: 0 12px;
   border-radius: var(--row-r);
-  background: none;
-  font-size: var(--t-small);
-  color: var(--accent-deep);
-  cursor: pointer;
+  background: var(--paper-2);
+  font-weight: 500;
 }
-.drawer-special.is-on { background: color-mix(in srgb, var(--accent) 14%, transparent); }
-@media (hover: hover) {
-  .drawer-special:not(.is-on):hover { background: var(--paper-2); }
-}
-.drawer-special:focus-visible { outline: var(--sel-line) solid var(--select); outline-offset: calc(var(--sel-line) * -1); }
-.drawer-special[hidden], .drawer-all[hidden] { display: none; }
-
-/* Restore all and Empty, under the shelves behind the panels' own line. */
-.drawer-all { flex: none; padding: 0 8px 8px; }
-.drawer-all::before {
-  content: '';
-  display: block;
-  height: 1px;
-  margin: 0 10px 8px;
-  background: var(--rule);
-}
-
-/* ---------------------------------------------------------------------------
-   The Special shelf: same window and layout, warmer ground and a gilt edge.
-   See fillSpecial() (ui/drawer.ts).
-   --------------------------------------------------------------------------- */
-#drawer-window.is-special {
-  border-color: var(--accent-text);
-  background:
-    linear-gradient(180deg, color-mix(in srgb, var(--accent) 9%, transparent), transparent 42%),
-    var(--paper-card);
-  box-shadow: var(--shadow-2), inset 0 0 0 var(--hairline) color-mix(in srgb, var(--accent) 30%, transparent);
-}
-#drawer-window.is-special .sheet-title { color: var(--accent-deep); }
-#drawer-window.is-special .drawer-shelf {
-  border-bottom-color: color-mix(in srgb, var(--accent) 45%, var(--rule-2));
-}
+.drawer-all.btn-row button > .ico { width: 20px; height: 20px; color: inherit; }
+@media (hover: hover) { .drawer-all.btn-row button:hover { background: var(--paper-3); } }
 
 .drawer-body {
   flex: 1 1 auto;
   min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding: 4px 18px 14px;
+  padding: 4px 0 12px 18px;
 }
 
-/* One shelf: three slots on a ledge. The ledge is a border -- the edge
-   is all you see of a shelf from the front. */
-.drawer-shelf {
+/* A card on a filled tile, and under it when it was thrown away. */
+.drawer-grid {
   display: grid;
+  /* From the window, so a scrollbar in the gutter moves no tile. */
+  width: calc(100cqw - 36px);
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  align-items: end;
-  justify-items: center;
-  gap: 8px;
-  padding-bottom: 7px;
-  margin-bottom: 14px;
-  border-bottom: 2px solid var(--rule-2);
-  box-shadow: 0 2px 3px -2px var(--rule);
+  gap: 12px 8px;
 }
-.drawer-shelf:last-of-type { margin-bottom: 8px; }
-
 .drawer-slot {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 4px;
   min-width: 0;
-  padding: 4px 0 0;
-  border-radius: var(--radius-xs);
   cursor: grab;
-  /* pan-y, not none -- slots fill most of a shelf, so `none` would make
-     the drawer unscrollable by finger. */
+  /* pan-y, not none -- tiles fill the drawer, so `none` would make it
+     unscrollable by finger. */
   touch-action: pan-y;
   -webkit-user-select: none;
   user-select: none;
 }
-.drawer-slot:hover { background: var(--paper-2); }
-.drawer-slot:focus-visible { outline: 2px solid var(--select); outline-offset: -2px; }
+.drawer-tile {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  /* Square on a 320px phone too, where the card is as wide as the tile. */
+  min-height: 0;
+  border-radius: var(--row-r);
+  background: var(--paper-2);
+}
+@media (hover: hover) { .drawer-slot:hover .drawer-tile { background: var(--paper-3); } }
+.drawer-slot:focus-visible { outline: none; }
+.drawer-slot:focus-visible .drawer-tile { outline: var(--sel-line) solid var(--select); outline-offset: calc(var(--sel-line) * -1); }
 .drawer-slot.is-lifting { opacity: 0.4; cursor: grabbing; }
 
 /* Pile container, sized in px by standPile(). Overflow visible so the
@@ -308,7 +280,7 @@
 }
 
 /* Board cards reused as-is. --grow (the hover swell) is left at 1 so
-   the shelf does not move while you aim. The lean stays. */
+   the card does not move while you aim. The lean stays. */
 .drawer-pile > .item {
   box-shadow: var(--item-shadow);
 }
@@ -317,22 +289,17 @@
 .drawer-ghost-card .far-head { display: none; }
 
 .drawer-when {
-  flex: none;
-  font-size: var(--t-tiny);
-  color: var(--ink-3);
-}
-
-.drawer-who {
-  max-width: 100%;
+  padding: 4px 2px 0;
   overflow: hidden;
   font-size: var(--t-tiny);
   color: var(--ink-3);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.drawer-none, .drawer-hint {
-  margin: 8px 0 0;
+.drawer-none {
+  padding: 24px 18px 32px 0;
   font-size: var(--t-small);
+  text-align: center;
   color: var(--ink-3);
 }
 
