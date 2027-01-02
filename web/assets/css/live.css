@@ -415,10 +415,9 @@ dialog > #live-door {
   :is(#people, #live-side, dialog > #live-door) {
     --people-y: calc(12px + var(--chrome-button-h) + 8px + env(safe-area-inset-top));
     --people-x: calc(12px + env(safe-area-inset-right));
-    /* Whoever waits lies over both rows, clear of the menu's button. */
-    --door-y: calc(12px + env(safe-area-inset-top));
+    /* Whoever waits lies over the two buttons. */
+    --door-y: var(--people-y);
   }
-  #live-side, dialog > #live-door { width: min(312px, 100vw - 24px - var(--chrome-button-w) - 8px); }
   /* The ruler had that place, and goes under it. */
   :root.has-people #scale-bar { margin-top: calc(var(--chrome-button-h) + 8px); }
 }

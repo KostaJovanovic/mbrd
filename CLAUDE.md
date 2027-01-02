@@ -357,7 +357,7 @@ The plan is `research/multiplayer-2026-12-30.md`. The maintainer's decisions of
   moves at Light. No Change name and no Allow all.
 - **Who waits to be let in is in the pop-up, and while that is closed also in a card under the two buttons** that
   slides in from the right as the left sidebar does, stays 5 seconds with a line filling along its foot, and slides
-  back (`ui/live-door.ts`). On a phone, both ways up, it lies over the buttons and the zoom bar. Whoever was not answered goes on waiting in the pop-up. Never rows of a menu.
+  back (`ui/live-door.ts`). On a phone it lies over the two buttons, and held sideways over the zoom bar too. Whoever was not answered goes on waiting in the pop-up. Never rows of a menu.
 - **Chat and comments are a panel at the right** (`#talk`, `ui/talk.ts`), where the title card's is,
   opened and closed by each person for themselves.
 - **Another person's selection is the app's own ring in their colour**
