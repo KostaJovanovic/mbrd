@@ -270,7 +270,7 @@ function stopHosting(why = '') {
 function paint() {
   const list = hosting?.people() ?? [];
   pointers.people(list, hosting?.me.id ?? '');
-  paintPeople({ count: list.length, waiting: asking.length });
+  paintPeople({ count: list.length });
   whereAgain();
   paintCollabBox(() => door.paint(asking, hosting?.full()));
 }

@@ -123,8 +123,12 @@
     right: var(--side-r);
   }
 
-  /* Under the view controls, as upright. */
-  :is(#people, #live-side, dialog > #live-door) { --people-y: calc(var(--side-y) + var(--chrome-button-h) + 8px); --people-x: var(--side-r); }
+  /* In the corner, and the view controls beside them, as wide as they are
+     (ui/live-people.ts). */
+  :is(#people, #live-side, dialog > #live-door) { --people-y: var(--side-y); --people-x: var(--side-r); }
+  :root.has-people:not([data-board-mode="mobile"]) #corner { right: calc(var(--side-r) + var(--people-w) + 8px); }
+  :root.has-people #scale-bar { margin-top: 0; }
+  :root.has-people #board-path { max-width: min(46vw, 100vw - var(--side-clear-l) - var(--side-r) - var(--people-w) - 176px); }
   /* In the Feed under Find, which has that place. */
   #mobile-find-btn:not([hidden]) ~ :is(#people, #live-side) { --people-y: calc(var(--side-y) + 2 * (var(--chrome-button-h) + 8px)); --people-x: var(--side-r); }
 

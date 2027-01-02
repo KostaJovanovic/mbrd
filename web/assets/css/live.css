@@ -120,8 +120,8 @@
 }
 #people .ico { width: 18px; height: 18px; transition: transform var(--dur-base) var(--ease-back); }
 #people b { color: var(--ink); font: 600 var(--t-body)/1 var(--font-body); font-variant-numeric: tabular-nums; }
-/* Somebody at the door, or on either way to the chat a new message. */
-:is(#people button, #collab-rows .cloud-tile).has-news::after {
+/* On either way to the chat, a new message. */
+:is(#chat-btn, #collab-rows .cloud-tile).has-news::after {
   position: absolute;
   top: -1px;
   right: -1px;
@@ -311,8 +311,8 @@
   .orbit-who button { min-width: 44px; padding: 0 3px; }
 }
 
-/* ── Waiting to be let in ── under the buttons, and over an open panel: somebody
-   is waiting for the answer. */
+/* ── Waiting to be let in ── under the buttons, and over an open panel: in from the
+   right as the panels come (sidebar.css), and back (ui/live-door.ts). */
 #live-side {
   position: fixed;
   z-index: var(--z-status);
@@ -327,7 +327,9 @@
 }
 #live-side > * { pointer-events: auto; }
 #live-door {
+  position: relative;
   display: flex;
+  visibility: hidden;
   flex: none;
   box-sizing: border-box;
   flex-direction: column;
@@ -339,9 +341,15 @@
   box-shadow: var(--shadow-2);
   color: var(--ink);
   font-size: var(--t-body);
-  animation: rise-plain var(--dur-base) var(--ease);
-  transition: opacity var(--dur-fast) var(--ease);
+  opacity: 0;
+  transform: translateX(calc(100% + var(--people-x) + 8px));
+  transition: transform var(--dur-base) var(--ease-back), opacity var(--dur-fast) var(--ease), visibility 0s linear var(--dur-base);
 }
+#live-door.is-in { visibility: visible; opacity: 1; transform: none; transition-delay: 0s; }
+@media (prefers-reduced-motion: reduce) { #live-door { transform: none; } }
+/* How long it stays. */
+.door-line { position: absolute; inset: auto 0 0; height: 3px; background: var(--ink-3); transform-origin: 0 50%; }
+.door-line[hidden] { display: none; }
 /* While another dialog is open it waits in there, in the same place (ui/live-door.ts). */
 dialog > #live-door {
   position: fixed;
@@ -354,7 +362,7 @@ dialog > #live-door {
   padding: 0;
 }
 #live-door[hidden] { display: none; }
-#live-door.is-going { opacity: 0; pointer-events: none; }
+#live-door:not(.is-in) { pointer-events: none; }
 .door-head {
   display: flex;
   flex: none;
@@ -376,26 +384,14 @@ dialog > #live-door {
 }
 #live-door .ask-row button:disabled { background: var(--paper-2); color: var(--ink-3); pointer-events: none; }
 .door-count { flex: 1; color: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums; }
-.door-head .ico {
-  width: 13px;
-  height: 13px;
-  transform: rotate(90deg);
-  transition: transform var(--dur-fast) var(--ease);
-}
-#live-door.is-folded .door-head .ico { transform: none; }
-.door-fold {
-  display: grid;
-  grid-template-rows: 1fr;
-  min-height: 0;
-  transition: grid-template-rows var(--dur-base) var(--ease);
-}
-#live-door.is-folded .door-fold { grid-template-rows: 0fr; }
+.door-head .ico { width: 13px; height: 13px; }
 /* Three and a half rows: the half says that there are more. Two and a half in a low window. */
 .door-list { --row: calc(var(--row-h) + 14px); min-height: 0; max-height: calc(3.5 * var(--row)); overflow: hidden auto; }
 @media (max-height: 860px) { .door-list { max-height: calc(2.5 * var(--row)); } }
 .door-says { display: none; }
 /* In the Collaborate box it is a part of it, and one is a line by itself. */
-#collab-door > #live-door { max-height: none; margin-bottom: 8px; border: 0; border-radius: 0; background: none; box-shadow: none; animation: none; }
+#collab-door > #live-door { visibility: inherit; max-height: none; margin-bottom: 8px; border: 0; border-radius: 0; background: none; box-shadow: none; opacity: 1; transform: none; transition: none; pointer-events: auto; }
+#collab-door .door-line { display: none; }
 #collab-door .door-head { min-height: 30px; padding: 0; pointer-events: none; }
 #collab-door .door-head .ico, #collab-door .is-one .door-head { display: none; }
 #collab-door .is-one .door-says { display: inline; }

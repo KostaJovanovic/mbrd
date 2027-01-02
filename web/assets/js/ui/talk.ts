@@ -119,7 +119,7 @@ function make() {
     },
     paint() {
       const chat = tab === 'chat';
-      paintPeople({ lines: lines.length, unread });
+      paintPeople({ unread });
       paintCollabBox();
       if (!shown) return;
       node.setAttribute('aria-label', chat ? 'Chat' : 'Comments');

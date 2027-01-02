@@ -346,16 +346,18 @@ The plan is `research/multiplayer-2026-12-30.md`. The maintainer's decisions of
   nothing.
 - **Everything of it is in one pop-up, Collaborate** (`openCollaborate()`, `ui/collab-box.ts`),
   opened from the sidebar, or while people are together from **the button at the top right**:
-  the same icon and how many are on the board. **Beside it, on its left, is the chat's**, with how many messages there are, and
-  the two are always the same width (`#people`, `ui/live-people.ts`). What is new is a plain red dot, never a (!):
-  somebody waiting on the people's, a message on the chat's and on Chat in the pop-up.
+  the same icon and how many are on the board. **Beside it, on its left, is the chat's**, with how many messages are unread, and
+  the two are always the same width (`#people`, `ui/live-people.ts`). A new message is a plain red dot, never a (!),
+  on the chat's and on Chat in the pop-up; the people's never has one. On a sideways phone the two have the corner,
+  and the zoom bar is on their left.
 - **In it the people go round the title card** as circles with their letter (`ui/collab-orbit.ts`),
   each at a speed and in a direction of its own, in front of and behind each other. Over the title
   card all stand evenly spread; over a person only they stop, the others fade, and a small card has
   plain buttons side by side, never a switch: Go to, Make viewer or Make editor, Remove. Nothing
   moves at Light. No Change name and no Allow all.
-- **Who waits to be let in is in the pop-up, or in a card of its own under the two buttons while that is
-  closed**, which folds (`ui/live-door.ts`): never rows of a menu, never a toast.
+- **Who waits to be let in is in the pop-up, and while that is closed also in a card under the two buttons** that
+  slides in from the right as the left sidebar does, stays 5 seconds with a line filling along its foot, and slides
+  back (`ui/live-door.ts`). Whoever was not answered goes on waiting in the pop-up. Never rows of a menu.
 - **Chat and comments are a panel at the right** (`#talk`, `ui/talk.ts`), where the title card's is,
   opened and closed by each person for themselves.
 - **Another person's selection is the app's own ring in their colour**
