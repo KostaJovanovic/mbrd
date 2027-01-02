@@ -6,7 +6,7 @@
 import { extOf, icon, shuffle, svgEl } from '../util.ts';
 import { formatName } from '../import/formats.ts';
 import { adjustFilter, baseStep, flipTransform, isFence, isLocked, itemBare, itemFaded, lockedAway } from '../state.ts';
-import { buildContent, fitMode } from './renderers.ts';
+import { buildContent, fitMode, swatchHex } from './renderers.ts';
 import { hintKey } from './ghosts.ts';
 import { markLang, noteTint } from './note-model.ts';
 import type { Item } from '../board-model.ts';
@@ -509,7 +509,9 @@ export function fillCaption(label: HTMLElement, item: Item) {
     tail.textContent = ext;
     label.append(tail);
   }
-  label.hidden = !item.name;
+  // A swatch's card says its number already; only a name of its own gets the plate.
+  label.hidden = !item.name
+    || (item.type === 'swatch' && item.name.toLowerCase() === swatchHex(item.meta?.hex));
   markLang(label, name);
 }
 

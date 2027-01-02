@@ -799,7 +799,8 @@ same answer at a different size:
   head, a hairline under it, the name set large beneath in up to three lines. That
   is the card's own anatomy (kicker, rule, name) at the card's scale rather than
   the stylesheet's.
-- **A picture** (image, video, a sleeve, a swatch): the picture, edge to edge,
+- **A swatch**: itself at every zoom, its number included.
+- **A picture** (image, video, a sleeve): the picture, edge to edge,
   and nothing else, but for the mat a Softish photograph is printed on. A
   photograph is its own name at any size, and a plate across
   the bottom of one is a caption on something that did not ask for one.

@@ -20,7 +20,7 @@ import { mobileOrder } from '../arrange/arrangements.ts';
 // that file for why the two walls are one rule and two surfaces.
 import { packColumns } from '../arrange/columns.ts';
 import { assetURL, heldPreview, readText, urlOf } from '../storage/assets.ts';
-import { buildContent, swatchHex, MARKDOWN, enrichEmbedCard, linkGlyph, fitMode } from '../canvas/renderers.ts';
+import { buildContent, MARKDOWN, enrichEmbedCard, linkGlyph, fitMode } from '../canvas/renderers.ts';
 import { bareHost, linkURL } from '../canvas/links.ts';
 import { openExternal } from './leaving.ts';
 import { embedFor, frameFor, offerButton } from '../canvas/embed.ts';
@@ -925,14 +925,11 @@ const hasPlayer = (t: Tile) =>
   !!t.el.querySelector('.embed-frame') && t.embed?.src === linkEmbed(t.item)?.src;
 
 function fillSwatch(t: Tile) {
-  const block = div('feed-swatch');
-    // swatchHex() only: it holds a value from the file to /^#[0-9a-f]{6}$/ before
-    // it reaches a style, where a url() would make a request.
-  const color = swatchHex(t.item.meta?.hex);
-  block.style.background = color;
-  const label = div('feed-swatch-label');
-  label.textContent = color;
-  t.el.append(block, label);
+  const host = div('feed-swatch');
+  // To look at: its colour is changed on the board.
+  host.inert = true;
+  host.append(buildContent(t.item));
+  t.el.append(host);
 }
 
 // How much of a text file a tile shows; the rest is in the viewer.

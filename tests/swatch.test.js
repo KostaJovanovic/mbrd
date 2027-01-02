@@ -8,8 +8,9 @@ import {
   board, byId, addItems, undo, redo, serializeBoard, setSwatchHex, setBoardMode,
 } from '../web/assets/js/state.ts';
 import {
-  swatchHex, SWATCH_DEFAULT, defaultSize, hasRenderer,
+  swatchHex, swatchInk, SWATCH_DEFAULT, defaultSize, hasRenderer,
 } from '../web/assets/js/canvas/renderers.ts';
+import { contrast } from '../web/assets/js/color.ts';
 import { fresh } from './state-fixtures.js';
 
 beforeEach(() => {
@@ -44,6 +45,13 @@ test('the default is a grey, which is the app declining to pick a colour', () =>
   const [r, g, b] = [1, 3, 5].map(i => parseInt(SWATCH_DEFAULT.slice(i, i + 2), 16));
   assert.equal(r, g);
   assert.equal(g, b, `${SWATCH_DEFAULT} should be neutral - see SWATCH_DEFAULT`);
+});
+
+test('what is written on a swatch is readable on every grey', () => {
+  for (let v = 0; v < 256; v++) {
+    const hex = '#' + v.toString(16).padStart(2, '0').repeat(3);
+    assert.ok(contrast(hex, swatchInk(hex)) >= 3, `${swatchInk(hex)} on ${hex}`);
+  }
 });
 
 // ---------------------------------------------------------------------------

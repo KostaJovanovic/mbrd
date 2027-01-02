@@ -69,6 +69,15 @@
 .item[data-type="model"] .item-bar,
 .item[data-type="board"] .item-bar,
 .item[data-type="generic"] .item-bar { display: none; }
+/* A swatch with a name of its own keeps its number above the plate. */
+.item[data-type="swatch"]:has(> .item-bar > .item-label:not([hidden])) .swatch-card {
+  align-self: start;
+  height: calc(100% - 29px);
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+}
+#world.zoom-far .item[data-type="swatch"]:not(.is-editing) .swatch-card { height: 100%; }
+#world.zoom-far .item[data-type="swatch"]:not(.is-editing) .item-bar { display: none; }
 /* :not() avoids unhiding plates that types hide on purpose. */
 #world.zoom-far .item:not(.is-editing) .item-label { display: none; }
 /* Fence labels survive the far-zoom cull — they are set at the region's own
@@ -166,7 +175,7 @@
    whose body stays and whose edge is a folder's, not the box's (cards.css), and
    a cut-out, which has no card (in :where(), so the rule weighs the same). */
 #world.zoom-far .item:not([data-type="ghost"]) .card { box-shadow: none; }
-#world.zoom-far .item:not([data-type="ghost"]):not([data-type="fence"]):not([data-type="title"]):not([data-type="archive"]):not([data-type="folder"]):where(:not([data-bare]))::after {
+#world.zoom-far .item:not([data-type="ghost"]):not([data-type="fence"]):not([data-type="title"]):not([data-type="archive"]):not([data-type="folder"]):where(:not([data-bare], [data-type="swatch"]))::after {
   content: '';
   position: absolute;
   inset: 0;

@@ -470,16 +470,13 @@
   display: block;
 }
 
-.feed-swatch { position: absolute; inset: 0; }
-.feed-swatch-label {
+/* The board's own card (items.css), with what it reads off .item there. */
+.feed-swatch {
+  --own-radius: var(--leaf);
+  --board-hairline: var(--hairline);
   position: absolute;
-  left: 0; right: 0; bottom: 0;
-  padding: 4px 8px;
-  text-align: center;
-  font-size: var(--t-tiny);
-  font-variant-numeric: tabular-nums;
-  color: var(--ink);
-  background: color-mix(in srgb, var(--paper) 78%, transparent);
+  inset: 0;
+  border-radius: inherit;
 }
 
 /* No scroll — tile is a glance, full file is one tap away in the viewer */

@@ -423,31 +423,106 @@
   stroke-linecap: round;
 }
 
-/* Swatch card. Paper round the swatch so it is judged against a neutral. */
+/* Swatch card: the colour edge to edge with its number on a label (Middle), a
+   stroke of it on paper (Softish), or the number set huge on it (Harsh). Sized by
+   the card, so it keeps its proportions. paintSwatch() (ui/snapshot.ts) draws the
+   same for a picture. */
 .swatch-card {
-  gap: 8px;
-  align-items: stretch;
+  container-type: size;
+  padding: 0;
+  gap: 0;
+  box-shadow: none;
+  font-family: var(--font-body);
+  font-variant-numeric: tabular-nums;
 }
-
-/* A real <input type="color">, undressed in both vendor spellings. */
+.swatch-card::after { content: none; }
+.swatch-paint {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--swatch);
+  /* So a pale swatch on a pale board has an edge. */
+  box-shadow: inset 0 0 0 var(--board-hairline) color-mix(in srgb, var(--on-swatch) 10%, transparent);
+}
+.swatch-tag {
+  position: absolute;
+  inset: auto 6.25cqmin 6.25cqmin;
+  padding: 5.5cqmin 8cqmin;
+  border-radius: max(calc(var(--own-radius) * 0.3), calc(var(--own-radius) - 6.25cqmin));
+  background: var(--paper-card);
+  color: var(--ink);
+  font-size: 10.2cqmin;
+  line-height: 12.5cqmin;
+}
+/* The colour's name, in colourblind mode only (data-cvd, colour-vision.ts). */
+.swatch-says { display: none; }
+:root[data-cvd] .swatch-says { display: block; }
+/* A real <input type="color">, unseen over the number. */
 .swatch-well {
-  flex: 1;
-  min-height: 0;
+  position: absolute;
+  inset: 0;
   width: 100%;
+  height: 100%;
   padding: 0;
   border: 0;
-  border-radius: var(--radius-sm);
-  background: var(--swatch, #8a8a8a);
-  /* Hairline edge so a pale swatch on pale card stock has a boundary. */
-  box-shadow: 0 0 0 var(--board-hairline) color-mix(in srgb, var(--ink) 10%, transparent);
-  cursor: pointer;
-  -webkit-appearance: none;
-     -moz-appearance: none;
-          appearance: none;
+  opacity: 0;
 }
-.swatch-well::-webkit-color-swatch-wrapper { padding: 0; }
-.swatch-well::-webkit-color-swatch { border: 0; border-radius: inherit; }
-.swatch-well::-moz-color-swatch { border: 0; border-radius: inherit; }
+.swatch-tag:has(> :focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* One brush stroke, on :root for paintSwatch() to read too. */
+:root {
+  --daub: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='226' height='174' preserveAspectRatio='none' viewBox='0 0 226 174'%3E%3Cpath d='M84 0L202 0L204 3L206 4L208 6L209 6L216 14L217 19L215 22L215 24L216 26L215 30L216 32L213 35L217 35L218 36L219 36L222 39L224 43L226 46L226 71L225 71L222 74L223 78L221 78L222 79L220 80L220 81L223 84L222 88L224 91L225 91L225 93L224 93L223 97L222 97L222 98L219 100L219 101L222 104L223 104L225 107L222 109L222 110L220 111L219 112L213 114L204 115L208 121L209 123L208 125L208 128L209 130L210 131L210 132L213 134L211 141L209 142L208 144L206 144L206 146L204 146L202 148L198 149L198 150L197 150L197 151L196 151L196 152L193 153L193 154L176 155L176 158L179 161L179 164L174 168L172 169L171 170L169 170L168 171L159 172L156 173L142 173L130 171L121 170L110 170L105 169L95 169L81 170L70 170L70 171L64 171L62 172L48 174L37 174L36 173L33 172L31 170L30 167L28 165L29 162L30 161L30 160L31 160L32 159L32 156L30 153L33 150L28 151L8 151L4 149L0 143L0 121L2 119L4 119L5 118L7 118L9 116L10 116L6 111L4 106L0 104L0 96L2 95L3 91L5 88L9 87L9 86L11 86L11 85L12 85L12 84L10 83L9 81L8 81L0 73L0 49L1 49L1 48L3 48L4 46L4 45L3 44L3 43L2 43L3 42L5 42L5 41L7 41L11 40L15 40L12 37L11 31L9 30L5 26L5 23L6 20L7 20L8 18L10 17L10 16L11 17L11 16L13 16L13 15L14 15L17 11L19 11L20 9L25 7L25 6L28 6L28 5L31 5L30 4L43 2L48 2L52 3L62 3L74 1L81 1z'/%3E%3C/svg%3E");
+}
+:root[data-whimsy="0"] .swatch-paint {
+  position: static;
+  flex: 1;
+  min-height: 0;
+  margin: 11cqmin 6.5cqmin 0;
+  background: none;
+  box-shadow: none;
+  /* The edge a white stroke needs on white paper. */
+  filter: drop-shadow(0 0 var(--board-hairline) color-mix(in srgb, var(--ink) 30%, transparent));
+}
+:root[data-whimsy="0"] .swatch-paint::before {
+  content: '';
+  display: block;
+  height: 100%;
+  background: var(--swatch);
+  -webkit-mask: var(--daub) 0 0 / 100% 100%;
+          mask: var(--daub) 0 0 / 100% 100%;
+}
+:root[data-whimsy="0"] .swatch-tag {
+  position: relative;
+  inset: auto;
+  flex: none;
+  align-self: center;
+  margin: 6cqmin 0 7cqmin;
+  padding: 3cqmin 5cqmin;
+  background: none;
+  font-size: 11cqmin;
+  line-height: 12cqmin;
+  text-align: center;
+}
+
+:root[data-whimsy="2"] .swatch-tag {
+  inset: auto auto 5cqmin 7cqmin;
+  padding: 0;
+  background: none;
+  color: var(--on-swatch);
+  --digits: min(40cqw, 35cqh);
+  font-size: var(--digits);
+  font-weight: 700;
+  line-height: 0.865;
+  letter-spacing: -0.045em;
+}
+:root[data-whimsy="2"] .swatch-hex > span { display: block; }
+:root[data-whimsy="2"] .swatch-hex > :first-child { display: none; }
+:root[data-whimsy="2"] .swatch-says {
+  font-size: 9cqmin;
+  line-height: 1.3;
+  letter-spacing: 0;
+}
+:root[data-whimsy="2"][data-cvd] .swatch-tag { --digits: min(40cqw, 31cqh); }
 
 /* ── The style tile ─────────────────────────────────────────────────────────
    The board's look as a card. Colours come as live tokens via --chip, so it
@@ -626,26 +701,6 @@
 }
 
 .style-tile-face:last-child { font-size: var(--t-small); }
-
-/* Hex readout. Mono because it is a value, not a word. */
-.swatch-hex {
-  flex: none;
-  text-align: center;
-  font-family: var(--font-mono);
-  font-size: var(--t-small);
-  letter-spacing: calc(0.04em * var(--ls-scale));
-  color: var(--ink-2);
-}
-
-/* The colour's name, in colourblind mode only (data-cvd, colour-vision.ts). */
-.swatch-says {
-  display: none;
-  flex: none;
-  text-align: center;
-  font-size: var(--t-small);
-  color: var(--ink-2);
-}
-:root[data-cvd] .swatch-says { display: block; }
 
 /* ── The font specimen ───────────────────────────────────────────────────────
    SVG text fitted by viewBox, so it follows resizes with no script. The family

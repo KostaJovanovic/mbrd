@@ -3,7 +3,7 @@
 // classify().
 
 import { extOf, baseName, div, formatBytes, hasOwn, icon, isRecord, svgEl } from '../util.ts';
-import { oklch, parseHex } from '../color.ts';
+import { luminance, oklch, parseHex } from '../color.ts';
 import { colourName } from '../colour-words.ts';
 import { shownHash, type Item, type ItemType } from '../board-model.ts';
 import { assetURL, getAsset, heldPreview, readText } from '../storage/assets.ts';
@@ -248,6 +248,9 @@ export function swatchHex(raw: unknown): string {
   if (/^#[0-9a-f]{3}$/.test(s)) return '#' + s.slice(1).replace(/./g, c => c + c);
   return SWATCH_DEFAULT;
 }
+
+/** What is written on a swatch's colour: near-black, or white on a dark one. */
+export const swatchInk = (hex: string) => luminance(...parseHex(hex)) > 0.3 ? '#1b1b1b' : '#ffffff';
 
 /**
  * A file's size, measured before it becomes an item, since arranging reserves a
@@ -823,14 +826,16 @@ const RENDERERS = {
   ghost: buildGhostCard,
 
   /**
-   * A colour and its number. The well is a real <input type=color>, so input.ts
-   * gives its press to the widget. `input` only repaints; only `change` writes,
-   * or one pick would be a hundred undo steps.
+   * A colour and its number. The well is a real <input type=color>, for the
+   * keyboard: a press anywhere drags the card. `input` only repaints; only
+   * `change` writes, or one pick would be a hundred undo steps.
    */
   swatch(item: Item) {
     const card = document.createElement('div');
     card.className = 'card swatch-card';
     const hex = swatchHex(item.meta?.hex);
+    const paint = div('swatch-paint');
+    const tag = div('swatch-tag');
 
     const well = document.createElement('input');
     well.type = 'color';
@@ -847,7 +852,13 @@ const RENDERERS = {
     const show = (value: string) => {
       // A property, so items.css decides how each tier draws it.
       card.style.setProperty('--swatch', value);
-      code.textContent = value.toUpperCase();
+      card.style.setProperty('--on-swatch', swatchInk(value));
+      // In pairs, which Harsh sets one under another.
+      code.replaceChildren(...value.toUpperCase().match(/#|../g)!.map(part => {
+        const span = document.createElement('span');
+        span.textContent = part;
+        return span;
+      }));
       says.textContent = colourName(oklch(...parseHex(value)));
     };
     show(hex);
@@ -855,7 +866,8 @@ const RENDERERS = {
     well.addEventListener('input', () => show(swatchHex(well.value)));
     well.addEventListener('change', () => setSwatchHex(item.id, well.value));
 
-    card.append(well, code, says);
+    tag.append(code, says, well);
+    card.append(paint, tag);
     return card;
   },
 

@@ -24,7 +24,7 @@ import { boardGridStep, MAJOR, MAJOR_WEIGHT, harshGrid } from '../canvas/grid.ts
 import { cutout } from '../canvas/matte.ts';
 import { grainUrl } from '../canvas/grain.ts';
 import { surface } from '../canvas/surface.ts';
-import { fitMode } from '../canvas/renderers.ts';
+import { fitMode, swatchHex, swatchInk } from '../canvas/renderers.ts';
 import { bareHost } from '../canvas/links.ts';
 import { isPrint } from '../canvas/picture-shape.ts';
 import { noteWords, normalizeNoteRich, richLines, NOTE_FONTS } from '../canvas/note-model.ts';
@@ -736,23 +736,52 @@ async function drawCard(p: Paint) {
   await painterFor(p.it)(p);
 }
 
-/** A swatch: a card holding a rounded chip of the colour, and its hex under it. */
-function paintSwatch({ ctx, it, w, h, look, scale }: Paint) {
-  const hex = typeof it.meta?.hex === 'string' && it.meta.hex ? it.meta.hex : '#888888';
+/** A swatch as items.css draws it at each Whimsy level, sized by its shorter side. */
+async function paintSwatch({ ctx, it, w, h, look, scale }: Paint) {
+  const hex = swatchHex(it.meta?.hex);
+  const tier = document.documentElement.dataset.whimsy;
+  const u = Math.min(w, h) / 100;
+  const r = Math.min(look.radius * scale, w / 2, h / 2);
+  const daub = tier === '0'
+    ? await loadImage(/^url\("(.*)"\)$/.exec(readToken('--daub'))?.[1] ?? null) : null;
   ctx.save();
-  cardFace(ctx, w, h, look, scale);
-  const pad = Math.min(w, h) * 0.08;
-  const label = look.detail === 'full' ? Math.min(h * 0.22, 12 * scale * 1.9) : 0;
-  ctx.fillStyle = hex;
-  roundRect(ctx, -w / 2 + pad, -h / 2 + pad, w - pad * 2, h - pad * 2 - label,
-    Math.max(0, Math.min(look.radius * scale, w / 2, h / 2) - pad / 2));
+  ctx.fillStyle = daub ? look.card : hex;
+  roundRect(ctx, -w / 2, -h / 2, w, h, r);
   ctx.fill();
-  if (label) {
-    ctx.fillStyle = look.ink2;
-    ctx.font = `500 ${label * 0.55}px ${look.mono}`;
+  ctx.textBaseline = 'middle';
+  if (daub) {
+    const pw = w - 13 * u, ph = h - 42 * u;
+    const ink = document.createElement('canvas');
+    ink.width = Math.max(1, Math.round(pw));
+    ink.height = Math.max(1, Math.round(ph));
+    const ix = ink.getContext('2d')!;
+    ix.drawImage(daub, 0, 0, ink.width, ink.height);
+    ix.globalCompositeOperation = 'source-in';
+    ix.fillStyle = hex;
+    ix.fillRect(0, 0, ink.width, ink.height);
+    ctx.drawImage(ink, -pw / 2, -h / 2 + 11 * u, pw, ph);
+    ctx.fillStyle = look.ink;
+    ctx.font = `${11 * u}px ${look.body}`;
     ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(hex.toUpperCase(), 0, h / 2 - pad / 2 - label / 2, w - pad * 2);
+    ctx.fillText(hex.toUpperCase(), 0, h / 2 - 16.5 * u);
+  } else if (tier === '2') {
+    const size = Math.min(w * 0.4, h * 0.35);
+    ctx.fillStyle = swatchInk(hex);
+    ctx.font = `700 ${size}px ${look.body}`;
+    ctx.textAlign = 'left';
+    for (const i of [0, 1, 2]) {
+      ctx.fillText(hex.slice(1 + i * 2, 3 + i * 2).toUpperCase(),
+        -w / 2 + 7 * u, h / 2 - 5 * u - size * 0.865 * (2.5 - i));
+    }
+  } else {
+    const gap = 6.25 * u, tall = 23.5 * u;
+    ctx.fillStyle = look.card;
+    roundRect(ctx, -w / 2 + gap, h / 2 - gap - tall, w - gap * 2, tall, Math.max(r * 0.3, r - gap));
+    ctx.fill();
+    ctx.fillStyle = look.ink;
+    ctx.font = `${10.2 * u}px ${look.body}`;
+    ctx.textAlign = 'left';
+    ctx.fillText(hex.toUpperCase(), -w / 2 + gap + 8 * u, h / 2 - gap - tall / 2);
   }
   ctx.restore();
 }

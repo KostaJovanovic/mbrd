@@ -20,6 +20,25 @@ test('a dragged card moves by the pointer and comes back on one undo', async ({ 
   expect(await item(app, id)).toMatchObject({ x: -200, y: -150 });
 });
 
+test('a swatch says its number once, and a name of its own under it', async ({ app }) => {
+  await cmd(app, 'addSwatchOf', '#3f6f69');
+  const { id } = (await items(app)).at(-1);
+  const card = app.locator(`#world .item[data-id="${id}"]`);
+  const number = card.locator('.swatch-hex');
+  await expect(number).toHaveText('#3F6F69');
+  await expect(card.locator('.item-label')).toBeHidden();
+  const at = await card.boundingBox();
+  await app.mouse.click(at.x + at.width / 2, at.y + at.height / 3);
+  await app.keyboard.press('F2');
+  await app.keyboard.press('ControlOrMeta+a');
+  await app.keyboard.type('Front door');
+  await app.keyboard.press('Enter');
+  const plate = card.locator('.item-label');
+  await expect(plate).toHaveText('Front door');
+  const [over, under] = [await number.boundingBox(), await plate.boundingBox()];
+  expect(over.y + over.height).toBeLessThanOrEqual(under.y + 1);
+});
+
 test('a press that wanders less than the slop is a click, not a move', async ({ app }) => {
   const id = await sticker(app, 0, -150);
   await cmd(app, 'selectAll');
