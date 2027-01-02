@@ -19,7 +19,7 @@ folder is gitignored and only on the maintainer's disk), `node tools/gen-patch-p
 `mobile/` for Android's; a new icon is also an alias in `AndroidManifest.xml`,
 and `tests/app-icons.test.js` holds the lists in step), `node tools/gen-collage.mjs`
 (the same gitignored cut-outs → `web/assets/img/collage/` and
-`ui/collage-pieces.ts`, for the Collage letters pop-up; its header has the rule
+`ui/collage-pieces.ts`, for the Collage letters pop-up; `research/wallpaper-photos/licences.md` has the rule
 for which cut-outs may ship), `node tools/gen-og.mjs`
 (the Collage's flowers → `web/assets/img/og.jpg`, the link-preview picture), `node
 tools/gen-screenshots.mjs` (`tools/screenshot-board.mbrd`, which `research/readme-media-2026-12-26/make.mjs` packs → `.github/readme/first-board.jpg` and the two

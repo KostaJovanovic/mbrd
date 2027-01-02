@@ -5,10 +5,6 @@
 // maintainer's disk. Output is committed so nobody else runs it.
 //
 //   node tools/gen-collage.mjs
-//
-// Licences: `-z-` in a part's name is Z-Image (Apache 2.0), `-q-` Qwen-Image 2.1,
-// which is not for commercial use. A `-q-` part is here only when the wallpaper
-// already ships that very picture (CHOSEN in research/wallpaper-photos/ship.py).
 
 import { mkdir, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
@@ -17,9 +13,6 @@ import { createRequire } from 'node:module';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const PARTS = join(ROOT, 'research', 'wallpaper-photos', 'parts');
-// Z-Image Turbo, 1024 px, seed 1: "Extreme macro texture photograph of blank white
-// sugar paper, the whole frame is paper. Visible fine felt-like fibres and grain, a
-// few very faint creases, evenly lit, flat. No edges, no text, nothing else."
 const PAPER = join(ROOT, 'research', 'letter-m-2026-12-23', 'scrapbook', 'paper-sheet.webp');
 const IMG = join(ROOT, 'web', 'assets', 'img', 'collage');
 const TS = join(ROOT, 'web', 'assets', 'js', 'ui', 'collage-pieces.ts');
