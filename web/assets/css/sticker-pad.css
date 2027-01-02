@@ -1,7 +1,7 @@
 /* =========================================================
    mbrd - the sticker pad (ui/sticker-window.ts)
-   A sliding sheet (sidebar.css) from the right, matching the
-   player's proportions.
+   A sliding sheet (sidebar.css) from the right. Filled tiles, as
+   the drawer's (drawer.css).
    ========================================================= */
 
 .sticker-window {
@@ -9,7 +9,9 @@
   right: calc(16px + env(safe-area-inset-right));
   bottom: calc(14px + max(env(safe-area-inset-bottom), var(--dock)));
   width: min(320px, calc(100vw - 32px));
-  max-height: min(68vh, 560px);
+  container-type: inline-size;
+  /* Every shape without a scroll, where the window has the height. */
+  max-height: min(68vh, 600px);
   overflow: hidden;
   transform: translateX(calc(100% + 22px));
 }
@@ -19,42 +21,41 @@
   min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding: 4px 10px 14px;
+  padding: 4px 0 18px 18px;
 }
 
-/* Between two categories, the panels' line. The name is there for a screen
-   reader only. No filter field: ~45 shapes fit in a short scroll. */
-.sticker-cat {
-  height: 1px;
-  margin: 8px;
-  overflow: hidden;
-  text-indent: 100%;
-  white-space: nowrap;
-  background: var(--rule);
-}
-.sticker-cat:first-child { margin: 0; background: none; }
-
+/* No filter field: ~45 shapes fit in a short scroll. */
 .sticker-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(52px, 1fr));
-  gap: 4px;
+  /* From the window, so a scrollbar in the gutter moves no tile. */
+  width: calc(100cqw - 36px);
+  grid-template-columns: repeat(auto-fill, minmax(44px, 1fr));
+  gap: 8px;
 }
+/* The favourites, then the panels' line. */
+.sticker-grid + .sticker-grid {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--rule);
+}
+.sticker-cat { display: contents; }
 
 .sticker-tile {
   position: relative;
   aspect-ratio: 1;
   display: grid;
   place-items: center;
-  padding: 7px;
-  border-radius: var(--leaf);
+  padding: 8px;
+  border-radius: var(--row-r);
+  background: var(--paper-2);
   cursor: grab;
   /* Drag source: browser must not claim the gesture as a scroll. */
   touch-action: none;
   -webkit-user-select: none;
   user-select: none;
 }
-.sticker-tile:hover { background: var(--paper-2); }
-.sticker-tile:focus-visible { outline: 2px solid var(--select); outline-offset: -2px; }
+@media (hover: hover) { .sticker-tile:hover { background: var(--paper-3); } }
+.sticker-tile:focus-visible { outline: var(--sel-line) solid var(--select); outline-offset: calc(var(--sel-line) * -1); }
 /* Armed: loud on purpose so the board visibly shows a shape is in hand. */
 .sticker-tile.is-armed {
   background: var(--select-fill);
@@ -70,8 +71,8 @@
 /* Hidden until hovered or pinned: 45 stars at once overwhelms the grid. */
 .sticker-fav {
   position: absolute;
-  top: 1px;
-  right: 1px;
+  top: 2px;
+  right: 2px;
   /* A grid, or the svg sits on the text baseline and the star rides high. */
   display: grid;
   place-items: center;
@@ -100,6 +101,12 @@
 }
 /* Always visible in the favourites row: the star is the way to unpin. */
 .sticker-tile.is-favourite .sticker-fav { opacity: 1; }
+/* A browser moves a touch to the nearest small button, which took the middle of
+   the tile too. So a finger has the star only once the tile is in hand. */
+@media (pointer: coarse) {
+  .sticker-tile:not(.is-armed) .sticker-fav { pointer-events: none; }
+  .sticker-tile.is-armed .sticker-fav { opacity: 1; }
+}
 
 /* Ghost under the pointer, placed by inline `translate` (placeGhost(),
    ui/sticker-window.ts), never left/top. */

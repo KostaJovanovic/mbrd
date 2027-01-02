@@ -1547,8 +1547,8 @@ switched on, which in this codebase is a short list by design: `RENDERERS`, a
   one at a time: opening the player puts the pad away and remembers it, and
   closing the player brings it back. The stack is a module variable, so a
   reload starts with everything shut. Drag a tile
-  onto the board, or tap a tile and then tap the board. The second is the only
-  one that works on a phone and it works on both. Favourites are app-wide and
+  onto the board, or tap a tile and then tap the board. Under a finger a tile's
+  star answers only once the tile is tapped. Favourites are app-wide and
   live in `localStorage`, not in the `.mbrd`: a board you send somebody carries
   your stickers and not your picks.
 - **Mobile is the one genuinely new mechanism.** The feed is a DOM masonry rather

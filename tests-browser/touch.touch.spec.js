@@ -84,6 +84,37 @@ test('a finger going sideways changes the sidebar\'s tab, and stops at both ends
   await expect(app.locator('#sidebar .side-panel:visible')).toHaveCount(1);
 });
 
+test('a finger on a sticker takes the sticker, and its star only after a tap', async ({ app }) => {
+  const placed = () => app.evaluate(() => window.mbrd.board.items.filter(i => i.type === 'sticker').length);
+  const middle = async node => {
+    const b = await node.boundingBox();
+    return { x: b.x + b.width / 2, y: b.y + b.height / 2 };
+  };
+  const show = async () => {
+    await app.evaluate(() => { void window.mbrd.cmds.stickers(); });
+    await app.waitForFunction(() => document.querySelector('.sticker-window.is-open')?.getAnimations().length === 0);
+  };
+  const touch = await fingers(app);
+  const tile = app.locator('[data-cat="flags"] .sticker-tile').nth(1);
+  await show();
+  const from = await middle(tile);
+  await touch.start([from]);
+  await touch.glide([from], [{ x: 200, y: 110 }]);
+  await touch.end();
+  await expect.poll(placed).toBe(1);
+
+  await expect(app.locator('.sticker-window')).toHaveCount(0);
+  await show();
+  const at = await middle(tile);
+  await app.touchscreen.tap(at.x, at.y);
+  await expect(tile).toHaveClass(/is-armed/);
+  await expect(app.locator('.sticker-tile.is-favourite')).toHaveCount(0);
+  const star = await middle(tile.locator('.sticker-fav'));
+  await app.touchscreen.tap(star.x, star.y);
+  await expect(app.locator('.sticker-tile.is-favourite')).toHaveCount(1);
+  await expect(app.locator('html')).not.toHaveClass(/sticker-arming/);
+});
+
 test.describe('the canvas on a phone', () => {
   test.beforeEach(async ({ app }) => {
     await app.evaluate(() => window.mbrd.cmds.setBoardMode('desktop'));

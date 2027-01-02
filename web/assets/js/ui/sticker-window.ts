@@ -3,7 +3,7 @@
 // session-only. Nothing touches `document` at import time.
 
 import { readPrefJSON, writePref } from '../prefs.ts';
-import { capturePointerSafely, div, icon, makeEl, markClosed, readToken, releasePointerSafely } from '../util.ts';
+import { capturePointerSafely, div, heldSideways, icon, makeEl, markClosed, readToken, releasePointerSafely } from '../util.ts';
 import { bus, wouldStick, byId } from '../state.ts';
 import { queryAround } from '../canvas/spatial.ts';
 import { defaultSize } from '../canvas/renderers.ts';
@@ -141,37 +141,36 @@ function renderBody() {
       const shape = stickerShape(id);
       if (shape) pinned.push(shape);
     }
-    body.append(heading('Favourites'), gridOf(pinned, true));
+    const top = div('sticker-grid');
+    top.append(group('Favourites', pinned, true));
+    body.append(top);
   }
+  // One grid for them all, so no category leaves a short row behind it.
+  const rest = div('sticker-grid');
   for (const [key, label] of STICKER_CATEGORIES) {
     const shapes = STICKERS.filter(s => s.cat === key);
     if (!shapes.length) continue;
-    const h = heading(label);
-    h.dataset.cat = key;
-    body.append(h, gridOf(shapes, false));
+    const one = group(label, shapes, false);
+    one.dataset.cat = key;
+    rest.append(one);
   }
+  body.append(rest);
 
-    // Back to this session's last shelf, instantly. Measured against the first
-    // child, not `body`: offsetTops are relative to .sticker-window, so the body's
-    // padding would leave "Marks" clipped. Not scrollTop = 0, which skips past
-    // nothing when a Favourites shelf sits above.
-  const at = body.querySelector<HTMLElement>(`[data-cat="${lastCategory}"]`);
-  // SAFETY: every child of the window's body is a shelf built with div(), so
-  // the first is an HTMLElement. Null kept for an empty body.
-  const first = body.firstElementChild as HTMLElement | null;
+    // Back to the category this session last placed from, instantly. Measured
+    // against the first tile, not `body`: offsetTops are relative to
+    // .sticker-window, so the body's padding would leave its row clipped.
+  const at = body.querySelector<HTMLElement>(`[data-cat="${lastCategory}"] .sticker-tile`);
+  const first = body.querySelector<HTMLElement>('.sticker-tile');
   if (at && first && at !== first) body.scrollTop = at.offsetTop - first.offsetTop;
 }
 
-function heading(text: string) {
-  const h = makeEl('h3', 'sticker-cat');
-  h.textContent = text;
-  return h;
-}
-
-function gridOf(shapes: Sticker[], inFavourites: boolean) {
-  const grid = div('sticker-grid');
-  for (const s of shapes) grid.append(tile(s, inFavourites));
-  return grid;
+/** One category. Its name is for a screen reader only. */
+function group(label: string, shapes: Sticker[], inFavourites: boolean) {
+  const el = div('sticker-cat');
+  el.setAttribute('role', 'group');
+  el.setAttribute('aria-label', label);
+  for (const s of shapes) el.append(tile(s, inFavourites));
+  return el;
 }
 
 /**
@@ -231,6 +230,8 @@ function favourites(): string[] {
 }
 
 function toggleFavourite(id: string) {
+  // A finger gets to the star through the tile, so the shape is in hand.
+  disarm();
   const list = favourites();
   const i = list.indexOf(id);
   if (i >= 0) list.splice(i, 1); else list.push(id);
@@ -292,7 +293,10 @@ function startTileDrag(e: PointerEvent, entry: Sticker) {
     if (!drag || ev.pointerId !== drag.id) return;
     at = { x: ev.clientX, y: ev.clientY };
     if (!drag.ghost) {
-      if (Math.hypot(ev.clientX - drag.x, ev.clientY - drag.y) < DRAG_SLOP) return;
+      const dx = Math.abs(ev.clientX - drag.x), dy = Math.abs(ev.clientY - drag.y);
+      if (Math.hypot(dx, dy) < DRAG_SLOP) return;
+      // The pad's scroll there (landscape.css); the browser cancels the press.
+      if (ev.pointerType === 'touch' && dy > dx && heldSideways()) return;
             // A drag: the window leaves for good. Safe mid-gesture, since the pointer
             // listeners are on `window` and the element outlives the slide.
       closeStickerWindow();

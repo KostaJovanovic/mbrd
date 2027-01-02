@@ -317,6 +317,10 @@
     max-height: var(--tallest);
   }
   :is(.player-window, .sticker-window) { top: var(--side-y); left: auto; right: var(--side-r); }
+  /* Eight across: every shape in sight, or nearly. */
+  .sticker-window { width: 446px; }
+  /* The board is beside it: up and down scrolls, sideways drags one out. */
+  .sticker-tile { touch-action: pan-y; }
   :is(.player-window, .sticker-window, #drawer-window) > .sheet-head { padding: 0 0 0 18px; }
   .pw-player { gap: 4px; padding: 8px 12px; }
   .pw-cover { width: 48px; height: 48px; }

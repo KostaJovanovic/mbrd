@@ -1359,6 +1359,14 @@
   /* While a card is carried out, the window is most of the screen, so nearly
      clear (desktop: 30%). Not 0: it still takes the drop, which cancels. */
   #drawer-window.is-lifting { opacity: 0.01; }
+  /* The drawer's place and width. Tall enough for every shape on most phones:
+     a finger that starts on a tile drags it and cannot scroll. */
+  .sticker-window {
+    width: min(400px, calc(100vw - 24px));
+    max-height: min(70vh, 580px);
+    right: calc(12px + env(safe-area-inset-right));
+    bottom: calc(calc(12px + max(env(safe-area-inset-bottom), var(--dock))) + var(--bar-h) + 10px);
+  }
 
   /* Top right: #corner grows downwards from its pin. */
   #corner {
