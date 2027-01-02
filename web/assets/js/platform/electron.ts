@@ -82,7 +82,7 @@ export interface Bridge {
     install(): Promise<void>;
     /** The update box opened or closed. The desktop's alone. */
     box?(open: boolean): void;
-    /** Whether the shell's own daily check may run. Optional: a shell from
+    /** Whether the shell's own automatic check may run. Optional: a shell from
      *  before the switch has none, and keeps checking. */
     auto?(on: boolean): Promise<void>;
   };

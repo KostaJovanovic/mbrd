@@ -266,7 +266,7 @@ update feed. Four FFmpeg steps wait for group N and skip until
 holds a URL, and only the workflow sets one (`-PmbrdUpdateFeed`): the GitHub API
 address of the latest release here. Copies built before the move read
 `KostaJovanovic/mbrd-release`, which gets no new releases. The release holds no
-update file. At start-up, at most once a day, the updater reads that answer,
+update file. On each return to the app, at most once an hour, the updater reads that answer,
 and the panel's "Check for updates" reads it at once. A newer tag than the
 installed `versionName` downloads in the background (not under Data Saver on a
 metered network), and the sidebar shows an Update row; there is no dialog. The

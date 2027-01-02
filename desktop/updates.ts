@@ -30,11 +30,12 @@ const ASSET = {
   appimage: { name: 'mbrd-linux-x64-<version>.AppImage', match: APPIMAGE_ASSET },
 };
 
-/** Look hourly and check when the last one (kept in the data folder) is a day
- *  old: a woken laptop checks within the hour, and a restart does not. */
+/** Look every ten minutes and check when the last one (kept in the data folder)
+ *  is an hour old: a woken laptop checks soon, and a restart does not. An hourly
+ *  look would find the last answer seconds short of an hour, and skip every other. */
 const FIRST_CHECK_MS = 20 * 1000;
-const LOOK_MS = 60 * 60 * 1000;
-const DAY_MS = 24 * 60 * 60 * 1000;
+const LOOK_MS = 10 * 60 * 1000;
+const EVERY_MS = 60 * 60 * 1000;
 /** How long a passing answer ("Up to date") stays on the button. */
 const PASSING_MS = 5000;
 /** How long a download may bring nothing before it is given up. */
@@ -103,7 +104,7 @@ const stampFile = () => join(app.getPath('userData'), 'update-check.json');
  *  page so the first look, twenty seconds in, never has to wait for the page. */
 const autoFile = () => join(app.getPath('userData'), 'update-auto.json');
 
-/** Whether the daily check may run. On unless the page has said off. */
+/** Whether the automatic check may run. On unless the page has said off. */
 function autoCheck(): boolean {
   try {
     return JSON.parse(readFileSync(autoFile(), 'utf8'))?.on !== false;
@@ -159,10 +160,10 @@ function stamp(): void {
   }
 }
 
-/** A day since the last answer, or a clock set back past it. */
+/** An hour since the last answer, or a clock set back past it. */
 const due = () => {
   const since = Date.now() - lastCheck();
-  return since >= DAY_MS || since < 0;
+  return since >= EVERY_MS || since < 0;
 };
 
 /**

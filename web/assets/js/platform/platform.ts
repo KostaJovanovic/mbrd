@@ -185,7 +185,7 @@ export interface UpdatesPort {
   /** The desktop's update box opened or closed. While it is open the title bar
    *  has no Update button, and the shell says again what it knows. */
   boxOpen(open: boolean): void;
-  /** Tell the shell whether its own daily check may run. The check on request
+  /** Tell the shell whether its own automatic check may run. The check on request
    *  (Help, the panel row) runs either way. */
   setAuto(on: boolean): void;
 }

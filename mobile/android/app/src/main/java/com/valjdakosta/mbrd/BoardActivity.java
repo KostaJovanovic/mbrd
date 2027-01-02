@@ -85,9 +85,6 @@ public class BoardActivity extends BridgeActivity {
         applyFullscreen(getResources().getConfiguration(), true);
         setUpBack();
         askForTopRate();
-        // Returns at once, and does nothing unless the build has an update feed.
-        // Not while the storage screen is up: its answer recreates the activity.
-        if (bridge != null) MbrdUpdate.maybeCheck(this);
     }
 
     /** BridgeActivity.onCreate() calls this to build the bridge. */
@@ -150,6 +147,11 @@ public class BoardActivity extends BridgeActivity {
         // Coming back from another app can bring the bars back, so this one
         // applies the decision even when it has not changed.
         applyFullscreen(getResources().getConfiguration(), true);
+        // Here and not in onCreate(): Android keeps the app in memory for days, and
+        // a return to it creates nothing. Returns at once, and does nothing unless
+        // the build has an update feed. Not while the storage screen is up: its
+        // answer recreates the activity.
+        if (bridge != null) MbrdUpdate.maybeCheck(this);
     }
 
     /** The manifest handles orientation changes itself (configChanges), so the

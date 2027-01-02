@@ -1911,11 +1911,12 @@ person using the app. A new one is a sentence there in the same commit:
 - The update checks: `ui/web-update.ts` asks the site's own host for a new
   service worker every fifteen minutes and on a return to the tab;
   `desktop/updates.ts` and `MbrdUpdate.java` ask GitHub's API for the latest
-  release about once a day. The desktop downloads from GitHub on Update, on
+  release at most about once an hour, the desktop while it is open and Android on a
+  return to the app. The desktop downloads from GitHub on Update, on
   Windows only the app's own files when the rest has not changed
   (`desktop/update.nsi`);
-  Android downloads what the daily check finds at once, unless Data Saver is on.
-  The daily question is the panel's "Check for updates automatically", on by default,
+  Android downloads what that check finds at once, unless Data Saver is on.
+  Its switch is the panel's "Check for updates automatically", on by default,
   kept per device by `platform.ts` and handed to the shell (`updates.auto`)
   at every start, since each shell's first look comes before the page is up.
 - An AI app the person let in (below) reads boards over a pipe on this computer

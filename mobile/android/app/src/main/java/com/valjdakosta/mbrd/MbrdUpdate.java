@@ -45,9 +45,9 @@ import org.json.JSONObject;
  * mbrd-android-<version>.apk its URL, size and SHA-256 digest. A check sends
  * one HTTPS request to api.github.com, nothing about any board.
  *
- * At most one check a day. Nothing here opens a dialog: the page shows an
- * Update row or a toast. Data Saver on a metered network defers the download
- * to a press. Every download checks SHA-256, package name and a higher
+ * A check on each return to the app, at most one an hour. Nothing here opens a
+ * dialog: the page shows an Update row or a toast. Data Saver on a metered
+ * network defers the download to a press. Every download checks SHA-256, package name and a higher
  * versionCode; Android itself refuses another signing key. Android 12+ installs
  * without a confirm screen where it allows it, else InstallStatus opens one.
  */
@@ -55,7 +55,7 @@ import org.json.JSONObject;
 public final class MbrdUpdate {
 
     private static final String PREFS = "mbrd-update";
-    private static final long EVERY_MS = 24L * 60 * 60 * 1000;
+    private static final long EVERY_MS = 60L * 60 * 1000;
     /** The API answer carries the release notes and every asset. */
     private static final int FEED_MAX = 512 * 1024;
     /** The APK's name ends in the version (mbrd-android-0.310.0.apk), so it is
@@ -177,7 +177,7 @@ public final class MbrdUpdate {
         }
     }
 
-    /** The daily check found `version`: download it quietly, or wait for the
+    /** The automatic check found `version`: download it quietly, or wait for the
      *  press where Data Saver says so. Runs on NET, inside the check. */
     private static void background(Context app, String version, JSONObject apk) {
         if (restricted(app)) {
@@ -196,14 +196,14 @@ public final class MbrdUpdate {
             waitingVersion = version;
             offerReady(file, version);
         } catch (Exception e) {
-            // Offline, or a bad file. The next day's check tries again.
+            // Offline, or a bad file. The next check tries again.
             deleteQuietly(file);
         }
     }
 
-    /** Called from BoardActivity.onCreate. Returns at once: the work runs on NET.
-     *  A download already waiting is offered again, and the day's check looks for
-     *  a newer one. Nothing at all when the panel's switch is off. */
+    /** Called from BoardActivity.onResume. Returns at once: the work runs on NET.
+     *  A download left by an earlier run is offered again, and the hour's check
+     *  looks for a newer one. Nothing at all when the panel's switch is off. */
     static void maybeCheck(Activity activity) {
         SharedPreferences prefs = activity.getApplicationContext().getSharedPreferences(PREFS, Context.MODE_PRIVATE);
         if (!prefs.getBoolean("auto", true)) return;
@@ -260,12 +260,15 @@ public final class MbrdUpdate {
                     else if (manual) say("mbrd is up to date.");
                     return;
                 }
+                // The row offers this one already (Data Saver, or a no on Android's
+                // screen): no second toast and no second download every hour.
+                if (!manual && waiting != null && version.equals(waitingVersion)) return;
                 if (ready != null) {
                     // Older than what is out.
                     readyFile = null;
                     deleteQuietly(ready);
                 }
-                // Asked for, it waits for the row's press. Found by the daily
+                // Asked for, it waits for the row's press. Found by the automatic
                 // check, it downloads quietly first. A row that offered the older
                 // one offers this one at once, or a failed download leaves it dead.
                 if (manual || ready != null) offerLater(version, apk);

@@ -1,6 +1,6 @@
 // The desktop's updates answer in the page's update box, or on the title bar's
 // Update button while it is closed, never in a native dialog, and download only
-// when somebody asks (updateNow()), never by the daily check. Read as text: the
+// when somebody asks (updateNow()), never by the automatic check. Read as text: the
 // updater runs in Electron's main process, which no test here can start.
 
 import { test } from 'node:test';

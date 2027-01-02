@@ -1335,7 +1335,7 @@ function wireApp(): void {
   ipcMain.handle('updates:install', event => {
     if (boardOf(event)) void updates.updateNow();
   });
-  // The panel's switch for the daily check. Only a boolean is heard, so a
+  // The panel's switch for the automatic check. Only a boolean is heard, so a
   // malformed call changes nothing.
   ipcMain.handle('updates:auto', (_event, on: unknown) => {
     if (typeof on === 'boolean') updates.setAutoCheck(on);
