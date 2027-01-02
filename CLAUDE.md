@@ -320,6 +320,7 @@ included, because `tests/sw.test.js` reads that list by pulling out single-quote
   what the button does not already say. No explanations.
 - **New glass buttons and panels take the size, corner (`--leaf`) and shadow of those beside them**,
   at every Whimsy level, and what opens under one leaves a clear gap (12px at the top right).
+- **The sticker groups stay apart**, with a line between each: never one grid of them all.
 - **The padlock of a card locked for others shows only on hover**, or when selected by a finger.
 - **New motion looks like the motion already here, never a spring or a bounce of
   its own**: the `--dur-*` and `--ease*` tokens, `animMs()` (0 at Light), fades
