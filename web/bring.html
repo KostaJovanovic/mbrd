@@ -1,0 +1,21 @@
+<!doctype html>
+<!--
+  The first stop at the old address when mbrd.app asks it for boards
+  (bringFromOldSite(), ui/moving.ts). A browser that was last here long ago has an
+  old copy of the app saved, which does not know how to answer. Every version of
+  sw.js takes an address it does not know from the network, so this page is always
+  the newest: assets/bring.js drops the saved copy and opens the app.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Your boards - mbrd</title>
+<link rel="icon" href="assets/img/favicon.ico">
+<script type="module" src="assets/bring.js"></script>
+</head>
+<body>
+<p>Looking for your boards.</p>
+</body>
+</html>

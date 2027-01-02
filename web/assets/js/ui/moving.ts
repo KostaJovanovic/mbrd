@@ -3,7 +3,8 @@
 // hands it everything as transfer files, then goes there itself. A tab and not a frame:
 // a frame's storage is walled off from the site it shows. Nothing is deleted at the old
 // address, and OLD_SITE#stay opens it as it was. The board list's Find old boards asks
-// from the new side instead: it opens OLD_SITE#bring. Does nothing until MOVING is on.
+// from the new side instead: it opens bring.html there, which opens #bring. Does nothing
+// until MOVING is on.
 
 import { ask } from './dialog.ts';
 import { toast, busy } from '../notify.ts';
@@ -84,7 +85,8 @@ export const mayAskOldSite = () => at(NEW) && readPref(ASKED_KEY) !== '1';
  *  beside what is here. Call it in the press, or the tab is blocked. True when the
  *  list has changed. */
 export async function bringFromOldSite(): Promise<boolean> {
-  const there = window.open(OLD_SITE + BRING, 'mbrd-bring');
+  // Not #bring itself: a copy of the app saved there long ago would not know it.
+  const there = window.open(OLD_SITE + 'bring.html', 'mbrd-bring');
   if (!there) { toast('The browser blocked the new tab. Allow pop-ups for this site and try again', 'error'); return false; }
   const job = busy('Looking for your boards');
   let found = 0;

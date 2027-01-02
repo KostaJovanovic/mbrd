@@ -176,6 +176,9 @@ test('a board the new address cannot take keeps the person at the old one', asyn
 test('Find old boards at the new address brings them in beside what is there, once', async ({ sites }) => {
   const page = await sites.newPage();
   await twoBoards(page);
+  // A copy of the app saved long ago, which would answer in place of the newest.
+  await page.goto(OLD + 'robots.txt');
+  await page.evaluate(() => caches.open('mbrd-v0.1'));
   await page.goto(NEW);
   await booted(page);
   const here = await note(page, 0, 0, 'made here');
@@ -204,6 +207,7 @@ test('Find old boards at the new address brings them in beside what is there, on
   await page.goto(OLD + '#stay');
   await booted(page);
   expect(await shelf(page)).toHaveLength(2);
+  expect(await page.evaluate(() => caches.keys()), 'the saved copy went').toEqual([]);
 });
 
 test('Find old boards with an empty old address, and with its tab closed half way', async ({ sites }) => {
