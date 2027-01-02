@@ -141,20 +141,15 @@ function renderBody() {
       const shape = stickerShape(id);
       if (shape) pinned.push(shape);
     }
-    const top = div('sticker-grid');
-    top.append(group('Favourites', pinned, true));
-    body.append(top);
+    body.append(group('Favourites', pinned, true));
   }
-  // One grid for them all, so no category leaves a short row behind it.
-  const rest = div('sticker-grid');
   for (const [key, label] of STICKER_CATEGORIES) {
     const shapes = STICKERS.filter(s => s.cat === key);
     if (!shapes.length) continue;
     const one = group(label, shapes, false);
     one.dataset.cat = key;
-    rest.append(one);
+    body.append(one);
   }
-  body.append(rest);
 
     // Back to the category this session last placed from, instantly. Measured
     // against the first tile, not `body`: offsetTops are relative to
@@ -164,7 +159,7 @@ function renderBody() {
   if (at && first && at !== first) body.scrollTop = at.offsetTop - first.offsetTop;
 }
 
-/** One category. Its name is for a screen reader only. */
+/** One category, kept apart from the next by a line. Its name is for a screen reader only. */
 function group(label: string, shapes: Sticker[], inFavourites: boolean) {
   const el = div('sticker-cat');
   el.setAttribute('role', 'group');

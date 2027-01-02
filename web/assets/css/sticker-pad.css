@@ -8,10 +8,11 @@
   z-index: var(--z-overlay);
   right: calc(16px + env(safe-area-inset-right));
   bottom: calc(14px + max(env(safe-area-inset-bottom), var(--dock)));
-  width: min(320px, calc(100vw - 32px));
+  /* Six across: a category of six is one full row. */
+  width: min(360px, calc(100vw - 32px));
   container-type: inline-size;
   /* Every shape without a scroll, where the window has the height. */
-  max-height: min(68vh, 600px);
+  max-height: min(70vh, 620px);
   overflow: hidden;
   transform: translateX(calc(100% + 22px));
 }
@@ -25,20 +26,19 @@
 }
 
 /* No filter field: ~45 shapes fit in a short scroll. */
-.sticker-grid {
+.sticker-cat {
   display: grid;
   /* From the window, so a scrollbar in the gutter moves no tile. */
   width: calc(100cqw - 36px);
   grid-template-columns: repeat(auto-fill, minmax(44px, 1fr));
   gap: 8px;
 }
-/* The favourites, then the panels' line. */
-.sticker-grid + .sticker-grid {
-  margin-top: 12px;
-  padding-top: 12px;
+/* The panels' line between two categories, which stay apart. */
+.sticker-cat + .sticker-cat {
+  margin-top: 8px;
+  padding-top: 8px;
   border-top: 1px solid var(--rule);
 }
-.sticker-cat { display: contents; }
 
 .sticker-tile {
   position: relative;
