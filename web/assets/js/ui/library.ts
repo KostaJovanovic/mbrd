@@ -70,8 +70,6 @@ const sortedBy = (): Sort => (['name', 'created', 'size'] as const).find(s => s 
 /** Tiles (the default) or one row per board, as a file explorer offers both. */
 const VIEW_KEY = 'mbrd.boardsView';
 const asList = () => readPref(VIEW_KEY) === 'list';
-/** Fewer boards than this fit on a screen, and a search field is clutter. */
-const SEARCH_FROM = 9;
 
 const titleOf = (b: BoardEntry) => (b.current ? fileTitle() : b.title) || 'Untitled board';
 
@@ -375,7 +373,7 @@ function head(count: number) {
   title.textContent = 'Your boards';
   bar.append(shut, title);
 
-  if (count >= SEARCH_FROM || query) {
+  if (count || query) {
     const search = make('input', 'library-search');
     search.type = 'search';
     search.placeholder = 'Search boards';
