@@ -24,7 +24,7 @@ import { boardGridStep, MAJOR, MAJOR_WEIGHT, harshGrid } from '../canvas/grid.ts
 import { cutout } from '../canvas/matte.ts';
 import { grainUrl } from '../canvas/grain.ts';
 import { surface } from '../canvas/surface.ts';
-import { fitMode, swatchHex, swatchInk } from '../canvas/renderers.ts';
+import { daubOf, fitMode, swatchHex, swatchInk } from '../canvas/renderers.ts';
 import { bareHost } from '../canvas/links.ts';
 import { isPrint } from '../canvas/picture-shape.ts';
 import { noteWords, normalizeNoteRich, richLines, NOTE_FONTS } from '../canvas/note-model.ts';
@@ -745,7 +745,7 @@ async function paintSwatch({ ctx, it, w, h, look, scale }: Paint) {
   const u = Math.min(w, h) / 100;
   const r = Math.min(look.radius * scale, w / 2, h / 2);
   const daub = tier === '0'
-    ? await loadImage(/^url\("(.*)"\)$/.exec(readToken('--daub'))?.[1] ?? null) : null;
+    ? await loadImage(/^url\("(.*)"\)$/.exec(readToken(`--daub-${daubOf(it.id)}`))?.[1] ?? null) : null;
   ctx.save();
   if (!daub) {
     ctx.fillStyle = hex;

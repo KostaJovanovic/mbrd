@@ -8,7 +8,7 @@ import {
   board, byId, addItems, undo, redo, serializeBoard, setSwatchHex, setBoardMode,
 } from '../web/assets/js/state.ts';
 import {
-  swatchHex, swatchInk, SWATCH_DEFAULT, defaultSize, hasRenderer,
+  daubOf, swatchHex, swatchInk, SWATCH_DEFAULT, defaultSize, hasRenderer,
 } from '../web/assets/js/canvas/renderers.ts';
 import { contrast } from '../web/assets/js/color.ts';
 import { colourFormats } from '../web/assets/js/ui/swatch-box.ts';
@@ -53,6 +53,18 @@ test('what is written on a swatch is readable on every grey', () => {
     const hex = '#' + v.toString(16).padStart(2, '0').repeat(3);
     assert.ok(contrast(hex, swatchInk(hex)) >= 3, `${swatchInk(hex)} on ${hex}`);
   }
+});
+
+test('swatches added in a row never repeat a stroke, and the example board has all four', () => {
+  // A palette's ids count by one; swatches added singly take two each.
+  for (const step of [1, 2]) {
+    const daubs = Array.from({ length: 40 }, (_, i) => daubOf(`i${(i * step).toString(36)}-abc123`));
+    for (let i = 1; i < 40; i++) assert.notEqual(daubs[i], daubs[i - 1], `step ${step}: ${daubs.join()}`);
+    for (let i = 0; i < 32; i++) assert.equal(new Set(daubs.slice(i, i + 8)).size, 4, `step ${step}: ${daubs.join()}`);
+  }
+  assert.match(addItems([swatch()])[0].id, /^i[0-9a-z]+-/, 'the shape daubOf() reads');
+  const shown = ['pink', 'green', 'yellow', 'sage'].map(name => daubOf(`ex-${name}`));
+  assert.deepEqual([...shown].sort(), [1, 2, 3, 4]);
 });
 
 test('a colour is written right in each format, greys included', () => {

@@ -249,6 +249,19 @@ export function swatchHex(raw: unknown): string {
   return SWATCH_DEFAULT;
 }
 
+/** Which of the four strokes (--daub-1 to 4, items.css) a swatch is at Softish, the
+ *  same one wherever it is drawn. Ids count up (uid()), by one in a palette and by two
+ *  for swatches added singly, and either way no two in a row are alike: each four
+ *  starts one further on. Any other id is hashed. */
+export function daubOf(id: string): number {
+  const made = /^i([0-9a-z]+)-/.exec(id);
+  if (made) {
+    const n = parseInt(made[1], 36);
+    return (n + Math.floor(n / 4)) % 4 + 1;
+  }
+  return ([...id].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7) >>> 2) % 4 + 1;
+}
+
 /** What is written on a swatch's colour: near-black, or white on a dark one. */
 export const swatchInk = (hex: string) => luminance(...parseHex(hex)) > 0.3 ? '#1b1b1b' : '#ffffff';
 
@@ -833,6 +846,7 @@ const RENDERERS = {
   swatch(item: Item) {
     const card = document.createElement('div');
     card.className = 'card swatch-card';
+    card.dataset.daub = String(daubOf(item.id));
     const hex = swatchHex(item.meta?.hex);
     const paint = div('swatch-paint');
     const tag = div('swatch-tag');
