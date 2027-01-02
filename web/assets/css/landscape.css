@@ -427,7 +427,12 @@
   /* Its cards have the padding. */
   :is(#credits, #export-opts, #cloud-box) { padding: 0; }
   #swatch-box { flex-direction: row; }
-  .swatch-sheet { max-height: calc(100dvh - 12px); overflow: hidden auto; }
+  .swatch-sheet { max-height: calc(100dvh - 12px); padding-bottom: 10px; overflow: hidden auto; }
+  /* No height for it under the rows: under the card, the two in the middle as one. */
+  #swatch-box > .swatch-alone { width: 220px; }
+  #swatch-box:has(.ask-row) > .swatch-alone { margin-bottom: 56px; }
+  .swatch-sheet .ask-row { position: absolute; left: 0; bottom: calc(50% - 138px); width: 220px; margin: 0; }
+  .swatch-sheet .ask-row button { min-height: 44px; background: var(--paper-card); }
   /* The people at the left, and at the right what there is to press. */
   #collab-box[open] {
     display: grid;

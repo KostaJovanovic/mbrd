@@ -54,6 +54,12 @@ test('a double-clicked swatch opens with its colour to copy, and Escape shuts it
   await box.getByRole('button', { name: 'rgb(63, 111, 105)' }).click();
   expect(await app.evaluate(() => window.copied)).toBe('rgb(63, 111, 105)');
   await expect(box.locator('#toast')).toContainText('Copied rgb(63, 111, 105)');
+  await box.getByRole('button', { name: 'Change colour' }).click();
+  await app.locator('#pick-hex').fill('#E4572E');
+  await app.locator('#pick-go').click();
+  await expect(box.locator('.swatch-alone .swatch-hex')).toHaveText('#E4572E');
+  await expect(box.getByRole('button', { name: 'rgb(228, 87, 46)' })).toBeVisible();
+  await expect(app.locator(`#world .item[data-id="${id}"] .swatch-hex`)).toHaveText('#E4572E');
   await app.keyboard.press('Escape');
   await expect(box).toHaveCount(0);
   await expect(app.locator('#toast'), 'back on the page').toHaveCount(1);

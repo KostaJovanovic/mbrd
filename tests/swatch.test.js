@@ -132,6 +132,13 @@ test('recolouring writes the hex and the name as one undoable step', () => {
   assert.equal(byId(it.id).name, '#112233'.toUpperCase());
 });
 
+test('recolouring keeps a name somebody gave it', () => {
+  const [it] = addItems([swatch({ name: 'Front door' })]);
+  setSwatchHex(it.id, '#112233');
+  assert.equal(byId(it.id).meta.hex, '#112233');
+  assert.equal(byId(it.id).name, 'Front door');
+});
+
 test('a colour the card could not show is dropped rather than stored', () => {
   const [it] = addItems([swatch()]);
   for (const bad of ['red', '#f00', 'nonsense', '', null]) {

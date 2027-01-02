@@ -1,13 +1,14 @@
 // A swatch opened: its card, large, and under it the colour in each way people
-// write one, a press of a row copying it. Built on open, and gone once shut.
+// write one, a press of a row copying it, and a button to change it. Built on
+// open, and gone once shut.
 // Reaches document only inside openSwatch().
 
 import { copyHex } from '../clipboard.ts';
 import { oklch, parseHex } from '../color.ts';
-import { byId } from '../state.ts';
+import { byId, isLooking, lockedAway, setSwatchHex, timelinePlaying } from '../state.ts';
 import { buildContent, swatchHex } from '../canvas/renderers.ts';
 import { div, icon, makeEl } from '../util.ts';
-import { hexToHsv } from './color-picker.ts';
+import { hexToHsv, pickColor } from './color-picker.ts';
 import { holdStatus, openModal } from './dialog.ts';
 
 /** What a colour is called in each, and how it is written there. CMYK is plain
@@ -39,8 +40,8 @@ export async function openSwatch(id: string): Promise<void> {
   const item = byId(id);
   if (open || item?.type !== 'swatch') return;
   open = true;
-  const hex = swatchHex(item.meta?.hex);
-  const named = item.name && item.name.toLowerCase() !== hex ? item.name : 'Colour';
+  const now = () => swatchHex(byId(id)?.meta?.hex);
+  const named = item.name && item.name.toLowerCase() !== now() ? item.name : 'Colour';
 
   const box = makeEl('dialog');
   box.id = 'swatch-box';
@@ -49,7 +50,6 @@ export async function openSwatch(id: string): Promise<void> {
 
   const card = div('swatch-alone');
   card.inert = true;
-  card.append(buildContent(item));
 
   const sheet = div('swatch-sheet');
   const head = makeEl('header', 'sheet-head');
@@ -62,19 +62,38 @@ export async function openSwatch(id: string): Promise<void> {
   shut.append(icon('i-close'));
   head.append(title, shut);
   const rows = div('btn-row');
-  for (const [name, value] of colourFormats(hex)) {
-    const row = makeEl('button');
-    row.type = 'button';
-    row.title = 'Copy';
-    const kind = makeEl('span', 'swatch-kind');
-    kind.textContent = name;
-    const says = makeEl('span', 'swatch-value');
-    says.textContent = value;
-    row.append(kind, says, icon('i-duplicate'));
-    row.addEventListener('click', () => copyHex(value));
-    rows.append(row);
-  }
+  const fill = () => {
+    card.replaceChildren(buildContent(byId(id) ?? item));
+    rows.replaceChildren(...colourFormats(now()).map(([name, value]) => {
+      const row = makeEl('button');
+      row.type = 'button';
+      row.title = 'Copy';
+      const kind = makeEl('span', 'swatch-kind');
+      kind.textContent = name;
+      const says = makeEl('span', 'swatch-value');
+      says.textContent = value;
+      row.append(kind, says, icon('i-duplicate'));
+      row.addEventListener('click', () => copyHex(value));
+      return row;
+    }));
+  };
+  fill();
   sheet.append(head, rows);
+  // Nobody changes what they may only look at, or what somebody else has locked.
+  if (!isLooking() && !timelinePlaying() && !lockedAway(item)) {
+    const foot = div('ask-row');
+    const change = makeEl('button');
+    change.type = 'button';
+    change.textContent = 'Change colour';
+    change.addEventListener('click', async () => {
+      const picked = await pickColor({ title: 'Change colour', go: 'Change', value: now() });
+      if (!picked || !byId(id)) return;
+      setSwatchHex(id, picked);
+      fill();
+    });
+    foot.append(change);
+    sheet.append(foot);
+  }
   box.append(card, sheet);
   document.body.append(box);
 

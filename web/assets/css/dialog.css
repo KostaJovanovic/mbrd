@@ -42,8 +42,9 @@
 /* Square, whatever its shape on the board. The properties are what the card reads
    off .item there. */
 .swatch-alone {
-  width: 220px;
-  height: 220px;
+  /* Smaller only where the window is too low for the sheet under it. */
+  width: clamp(96px, 100dvh - 440px, 220px);
+  aspect-ratio: 1;
   --own-radius: var(--radius);
   --board-hairline: var(--hairline);
   flex: none;
@@ -52,7 +53,7 @@
 }
 .swatch-sheet {
   width: min(320px, calc(100vw - 32px));
-  padding: 14px 16px 10px;
+  padding: 14px 16px 16px;
   border: var(--hairline) solid var(--panel-edge);
   border-radius: var(--leaf);
   background: var(--paper-card);
@@ -64,6 +65,7 @@
 .swatch-sheet .sheet-close { margin-right: calc((16px - var(--icon-button)) / 2); }
 .swatch-sheet .btn-row { margin: 0 -10px; }
 .swatch-sheet .btn-row button { width: 100%; text-align: left; }
+.swatch-sheet .ask-row { margin-top: 10px; }
 .swatch-kind { flex: none; width: 58px; font-size: var(--t-small); color: var(--ink-3); }
 .swatch-value { flex: 1; min-width: 0; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 :is(#ask, #update-box, #app-box) p {

@@ -478,8 +478,8 @@ function withMeta(meta: ItemMeta | undefined, key: string, value: unknown): Item
 }
 
 /**
- * A swatch's `meta.hex` and its name, which is the number, as one step (search
- * and the clipboard read names). Six hex digits or nothing: the same gate as
+ * A swatch's `meta.hex` and its name, which is the number unless it was given one
+ * of its own, as one step (search and the clipboard read names). Six hex digits or nothing: the same gate as
  * canvas/renderers.ts, which is above this file.
  */
 export function setSwatchHex(id: string, hex: unknown) {
@@ -498,8 +498,9 @@ export function setSwatchHex(id: string, hex: unknown) {
     item.name = name;
     bus.emit('item', id);
   };
+  const own = prevName && prevName.toLowerCase() !== String(prevHex).toLowerCase();
   commit('Recolour swatch',
-    () => write(next, next.toUpperCase()),
+    () => write(next, own ? prevName : next.toUpperCase()),
     () => write(prevHex, prevName));
 }
 
