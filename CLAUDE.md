@@ -196,6 +196,11 @@ from 22.18, which is why `engines` says 22.18 and `erasableSyntaxOnly` is on:
 an `enum`, `namespace` or parameter property would make the whole suite
 unrunnable without a loader. tsc refuses them first.
 
+**CI never goes red for something this machine could have caught**, by the maintainer's
+decision of 2027-01-02. Run `npm run check` (lint, types, tests, smoke) before saying a
+commit is ready, and go by its exit code, never by the last lines. `save.bat` runs it before every push and
+stops on a failure. A check added to `ci.yml` goes into it too. It cannot see what only Linux or Node 22 gets wrong.
+
 **`npm test` alone is not the bar.** CI runs two jobs side by side: `npm test`
 with no `npm ci` (the only thing keeping the zero-install claim honest), and
 lint, typecheck, build, a parse of every committed module and both Python

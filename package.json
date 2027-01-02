@@ -17,6 +17,7 @@
     "test:browser": "node desktop/node_modules/@playwright/test/cli.js test -c tests-browser/playwright.config.js",
     "lint": "oxlint web tests tests-browser tools desktop mobile/bridge mobile/tools",
     "typecheck": "tsc -p tsconfig.json",
+    "check": "npm run lint -- --quiet && npm run typecheck && tsc -p mobile/tsconfig.json && npm test && node tools/smoke.mjs",
     "build": "esbuild web/assets/js/main.ts --bundle --minify --format=esm --target=es2022 --outfile=web/assets/app.js && esbuild web/assets/js/ui/collage-page.ts --bundle --minify --format=esm --target=es2022 --outfile=web/assets/collage.js && esbuild web/assets/js/ui/collage-worker.ts --bundle --minify --format=iife --target=es2022 --outfile=web/assets/collage-worker.js && esbuild web/assets/js/ui/pigments.ts --bundle --format=esm --target=es2022 --outfile=web/assets/lab-pigments.js && esbuild web/assets/js/ui/clean/grime-lab.ts --bundle --format=esm --target=es2022 --outfile=web/assets/lab-grime.js",
     "desktop": "npm --prefix desktop start",
     "portable": "npm --prefix desktop run portable"

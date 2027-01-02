@@ -202,7 +202,14 @@ if /i not "%DOPUSH%"=="y" goto pushready
 rem A release commit still here (a crown, or a push that failed) goes up as it
 rem is: another commit would move its number again.
 call :heldrelease
-if defined VERLABEL goto dopush
+if defined VERLABEL (
+  call :checks
+  if errorlevel 1 (
+    set SAVE_ERROR=1
+    goto end
+  )
+  goto dopush
+)
 if "%MIDDLE%"=="1" set "CROWN=MIDDLE_COMMITS"
 :pushready
 
@@ -347,6 +354,16 @@ if errorlevel 1 (
   call :unstamp
   set SAVE_ERROR=1
   goto end
+)
+
+rem Here, so what is checked is exactly what goes up. A plain commit skips it.
+if /i "%DOPUSH%"=="y" (
+  call :checks
+  if errorlevel 1 (
+    call :unstamp
+    set SAVE_ERROR=1
+    goto end
+  )
 )
 
 echo [git]  stage
@@ -554,6 +571,16 @@ goto end
 :pushsave
 set "PUSH_ONLY=1"
 goto save
+
+rem What GitHub's CI runs, before a push and not after it, so a mistake is a line
+rem here and not an email. stdin is closed: the answers piped to this script are its own.
+:checks
+echo [chk]  the checks GitHub runs, about a minute
+call npm run check <nul
+if not errorlevel 1 exit /b 0
+echo.
+echo [err]  a check failed, so nothing was committed or pushed - fix the error above.
+exit /b 1
 
 rem How many commits the remote does not have, into %AHEAD%. 1 with no upstream.
 :ahead
