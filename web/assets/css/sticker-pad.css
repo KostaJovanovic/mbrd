@@ -17,6 +17,15 @@
   transform: translateX(calc(100% + 22px));
 }
 
+/* As the sidebar's line beside its own name (.wordmark .sub). */
+.sticker-how {
+  display: inline-block;
+  font-family: var(--font-body);
+  font-size: var(--t-tiny);
+  font-weight: 400;
+  color: var(--ink-3);
+}
+
 .sticker-window-body {
   flex: 1 1 auto;
   min-height: 0;

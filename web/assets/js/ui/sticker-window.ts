@@ -95,7 +95,9 @@ function openStickerWindow() {
 
   const head = div('sheet-head');
   const title = div('sheet-title');
-  title.textContent = 'Stickers';
+  const how = makeEl('span', 'sticker-how');
+  how.textContent = 'Drag onto the board to add';
+  title.append('Stickers ', how);
   const close = makeEl('button', 'sheet-btn sheet-close');
   close.type = 'button';
   close.setAttribute('aria-label', 'Close stickers');
