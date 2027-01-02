@@ -39,8 +39,11 @@
   animation: ask-in var(--dur-base) var(--ease-back);
 }
 #swatch-box[open] { display: flex; }
-/* What the card reads off .item on the board. */
+/* Square, whatever its shape on the board. The properties are what the card reads
+   off .item there. */
 .swatch-alone {
+  width: 220px;
+  height: 220px;
   --own-radius: var(--radius);
   --board-hairline: var(--hairline);
   flex: none;

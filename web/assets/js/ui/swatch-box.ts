@@ -32,9 +32,6 @@ export function colourFormats(hex: string): [name: string, value: string][] {
   ];
 }
 
-/** The most the card takes, in px. */
-const ROOM = { w: 260, h: 220 };
-
 let open = false;
 
 /** Open swatch `id`; anything else is left alone. */
@@ -52,9 +49,6 @@ export async function openSwatch(id: string): Promise<void> {
 
   const card = div('swatch-alone');
   card.inert = true;
-  const k = Math.min(ROOM.w / Math.max(1, item.w), ROOM.h / Math.max(1, item.h));
-  card.style.width = `${Math.round(item.w * k)}px`;
-  card.style.height = `${Math.round(item.h * k)}px`;
   card.append(buildContent(item));
 
   const sheet = div('swatch-sheet');

@@ -49,6 +49,8 @@ test('a double-clicked swatch opens with its colour to copy, and Escape shuts it
   await app.mouse.dblclick(at.x + at.width / 2, at.y + at.height / 3);
   const box = app.locator('#swatch-box');
   await expect(box.locator('.swatch-alone .swatch-hex')).toHaveText('#3F6F69');
+  const shape = await box.locator('.swatch-card').evaluate(n => [n.offsetWidth, n.offsetHeight]);
+  expect(shape[0], 'square, whatever its shape on the board').toBe(shape[1]);
   await box.getByRole('button', { name: 'rgb(63, 111, 105)' }).click();
   expect(await app.evaluate(() => window.copied)).toBe('rgb(63, 111, 105)');
   await expect(box.locator('#toast')).toContainText('Copied rgb(63, 111, 105)');
