@@ -42,13 +42,13 @@ export function initDoor(side: HTMLElement) {
   /** The time it has left, which the line along its foot shows. */
   let stay: Animation | null = null, over = false;
   const away = () => {
-    stay?.cancel();
-    stay = null;
+    // Held where it is, or the line would jump to full as the card goes.
+    stay?.pause();
     card.classList.remove('is-in');
   };
   /** Not while a mouse or the keyboard is on it, or nobody can see the page. */
   const hold = () => {
-    if (!stay) return;
+    if (!stay || !card.classList.contains('is-in')) return;
     if (over || card.querySelector(':focus-visible') || document.hidden) stay.pause();
     else if (stay.playState === 'paused') stay.play();
   };
@@ -60,8 +60,7 @@ export function initDoor(side: HTMLElement) {
     card.classList.add('is-in');
     line.hidden = !animMs() || reducedMotion();
     stay = line.animate([{ transform: 'scaleX(0)' }, { transform: 'none' }], { delay: animMs(), duration: STAYS, fill: 'both' });
-    // Full as it goes: cancelled only when it is next wanted.
-    stay.onfinish = () => { card.classList.remove('is-in'); };
+    stay.onfinish = away;
     hold();
   };
   head.addEventListener('click', away);
