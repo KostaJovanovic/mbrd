@@ -1,5 +1,5 @@
 // The one button about other people, at the top right while the board is open to
-// them: how many are on it, and a (!) while a message or somebody waits. It opens
+// them: how many are on it, and a dot while a message or somebody waits. It opens
 // the Collaborate box (ui/collab-box.ts), for the owner and for a guest.
 
 import { el, icon } from '../util.ts';

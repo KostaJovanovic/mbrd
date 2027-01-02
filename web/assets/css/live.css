@@ -106,7 +106,17 @@
 #people[hidden] { display: none; }
 #people .ico { width: 18px; height: 18px; transition: transform var(--dur-base) var(--ease-back); }
 #people b { color: var(--ink); font: 600 var(--t-body)/1 var(--font-body); font-variant-numeric: tabular-nums; }
-/* Its (!), for a message or somebody at the door, is the drawer's (drawer.css). */
+/* A message, or somebody at the door; on Chat in the Collaborate box, a message. */
+:is(#people, #collab-rows .cloud-tile).has-news::after {
+  position: absolute;
+  top: -1px;
+  right: -1px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--danger);
+  content: "";
+}
 @media (hover: hover) {
   #people:hover { background: var(--paper-2); color: var(--ink); }
   #people:hover .ico { transform: scale(var(--btn-grow)) translateY(var(--btn-lift)); }
