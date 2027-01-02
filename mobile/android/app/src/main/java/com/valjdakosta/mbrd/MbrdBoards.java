@@ -181,11 +181,13 @@ public class MbrdBoards extends Plugin {
         }
         Intent intent = new Intent(Intent.ACTION_VIEW)
             .setDataAndType(DocumentsContract.buildDocumentUri(STORAGE, folderId()), DocumentsContract.Document.MIME_TYPE_DIR)
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            // No read grant: this app has none on that address to give, and
+            // Android throws SecurityException at one that tries. Files needs none.
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         try {
             getActivity().startActivity(intent);
             call.resolve();
-        } catch (ActivityNotFoundException e) {
+        } catch (ActivityNotFoundException | SecurityException e) {
             call.reject("no file manager on this phone opens a folder");
         }
     }

@@ -7,8 +7,8 @@ android {
         applicationId "com.valjdakosta.mbrd"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 1134
-        versionName "1.0.100"
+        versionCode 1149
+        versionName "1.1.14"
         // The update feed MbrdUpdate.java reads. Empty means no update check at
         // all, and it stays empty unless the build passes -PmbrdUpdateFeed=<url>.
         // Only .github/workflows/release.yml does, so a mobile.bat build never
