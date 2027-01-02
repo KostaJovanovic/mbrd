@@ -880,40 +880,12 @@ dialog > .sheet-head { padding: 0 0 10px; }
 }
 .hint em { font-style: normal; color: var(--accent-word); }
 
-/* A row, its (?) and the hint under both (buildHint(), ui/panel.ts). */
-.tip-row {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  padding-right: 10px;
-}
-.tip-row > .hint { grid-column: 1 / -1; }
-.tip-btn {
-  height: 24px;
-  aspect-ratio: 1;
-  display: grid;
-  place-content: center;
-  padding: 0;
-  border: var(--hairline) solid var(--rule-2);
-  border-radius: min(var(--ctl-radius), 7px);
-  background: none;
-  color: var(--ink-2);
-  font: inherit;
-  font-size: var(--t-small);
-  font-style: normal;
-  line-height: 1;
-  cursor: pointer;
-  transition: background var(--dur-fast) var(--ease),
-              border-color var(--dur-fast) var(--ease),
-              color var(--dur-fast) var(--ease);
-}
-@media (hover: hover) {
-  .tip-btn:hover { border-color: var(--accent-text); background: var(--paper-2); }
-}
-.tip-btn[aria-expanded="true"] {
-  border-color: var(--accent-text);
-  background: var(--paper-3);
-  color: var(--accent-text);
+/* The ? of a tip's row (buildHint(), ui/panel.ts), in the chevrons' column. */
+.tip-mark {
+  width: 13px;
+  margin-left: auto;
+  color: var(--ink-3);
+  text-align: center;
 }
 
 kbd {

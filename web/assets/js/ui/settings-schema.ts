@@ -150,9 +150,8 @@ export type ButtonsControl = Common & {
 };
 export type SlotControl = Common & { type: 'slot' };
 /**
- * A line of prose under a row, or with `tip` (its accessible name) a (?) at the
- * end of the row before it. Both must be on the same side of the fold, or the
- * tip pulls that row into it.
+ * A line of prose under a row, or with `tip` a row of that name ending in a ?,
+ * which opens the prose under itself.
  */
 export type HintControl = Common & {
   type: 'hint', text?: (ctx: Ctx) => string, tip?: string,
@@ -622,7 +621,7 @@ export const SECTIONS: Section[] = [
       // The two face menus.
       { id: 'appearance-type', type: 'slot', advanced: true },
       // A phone cannot drop files, so it has its own wording.
-      { id: 'type-hint', type: 'hint', advanced: true, tip: 'Adding your own typeface',
+      { id: 'type-hint', type: 'hint', advanced: true, tip: 'Add your own font',
         text: ctx => (ctx.mobile
           ? 'Add your own face with Add, then Files: a .woff2, .ttf or .otf.'
           : 'Drop a .woff2, .ttf or .otf on the board to add your own face.') },
@@ -825,8 +824,8 @@ export const SECTIONS: Section[] = [
       { id: 'paper-hint', type: 'hint', advanced: true, when: paperUp, reveal: true, text: paperHint },
       { id: 'opt-units', type: 'picker', label: 'Units', advanced: true, when: paperUp, reveal: true,
         options: () => [
-          { value: 'metric', label: 'Millimetres, centimetres, metres' },
-          { value: 'imperial', label: 'Inches and feet' },
+          { value: 'metric', label: 'Metric' },
+          { value: 'imperial', label: 'Imperial' },
         ],
         get: () => board.settings.units, set: v => setSetting('units', v) },
       // Settings are not on the undo stack, so a lost scale needs a way back.

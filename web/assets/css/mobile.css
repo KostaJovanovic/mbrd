@@ -1504,7 +1504,7 @@
   :is(#sidebar, #header-panel) .check input { width: 24px; height: 24px; }
   :is(#sidebar, #header-panel) .board-title { font-size: 19px; }
   :is(#sidebar, #header-panel) .field .pigment-swatch { width: 64px; height: 30px; }
-  :is(#sidebar, #header-panel) .tip-btn { height: 30px; }
+  :is(#sidebar, #header-panel) .tip-mark { width: 16px; }
   :is(#sidebar, #header-panel) .field > input[type="range"] { height: 28px; }
   :is(#sidebar, #header-panel) .field > input[type="range"]::-webkit-slider-thumb { width: 19px; height: 19px; margin-top: -8px; border-radius: calc(var(--radius-xs) * 1.3); }
   :is(#sidebar, #header-panel) .field > input[type="range"]::-moz-range-thumb { width: 17px; height: 17px; border-radius: calc(var(--radius-xs) * 1.3); }

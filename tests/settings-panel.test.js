@@ -308,15 +308,13 @@ test('a row that depends on another sits right under it', () => {
   assert.equal(at('opt-wallpaper-match'), at('opt-wallpaper-tone') + 1, 'with the wallpaper rows');
 });
 
-test('the typeface tip is a (?) on the row it explains, in both layouts', () => {
-  // A tip is drawn onto the control before it (buildSection, ui/panel.ts), so
-  // both must be on the same side of the fold.
+test('the typeface tip is a row under the fonts it explains, in both layouts', () => {
   const look = SECTIONS.find(s => s.id === 'appearance');
   const i = look.controls.findIndex(c => c.id === 'type-hint');
   assert.equal(look.controls[i - 1].id, 'appearance-type', 'the row it belongs to');
   assert.equal(look.controls[i - 1].advanced, look.controls[i].advanced);
   const tip = look.controls[i];
-  assert.equal(typeof tip.tip, 'string', 'the (?) needs a name to be read out as');
+  assert.equal(typeof tip.tip, 'string', 'the row needs a name');
   assert.equal(tip.html, undefined, 'a tip is prose, painted as text');
   // A phone cannot drop, so it is told to use Add.
   assert.match(tip.text(DESKTOP), /^Drop a \.woff2/);

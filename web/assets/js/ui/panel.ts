@@ -169,13 +169,7 @@ function buildSection(spec: Section) {
       reveals.push(run);
     }
     if (run) run.rows.push({ c, node });
-    const host = run?.box ?? side;
-        // A tip takes the row before it, so the (?) ends that row. Never a summary.
-    const prev = host.lastElementChild;
-    if (c.type === 'hint' && c.tip && prev && prev.tagName !== 'SUMMARY') {
-      node.prepend(prev);
-    }
-    host.append(node);
+    (run?.box ?? side).append(node);
   }
   building = null;
   if (fold) el.append(fold);
@@ -571,14 +565,14 @@ function buildHint(c: HintControl) {
   if (c.id) p.id = c.id;
   if (!c.tip) { register(c, p, null, null); return p; }
 
-  /** A tip: a closed paragraph with a (?). Not <details>: the text goes under the
-   *  whole row while the marker sits at its end. */
-  const row = make('div', 'tip-row');
-  const btn = make('button', 'tip-btn');
+  /** A tip: a row ending in a ?, and a closed paragraph under it. */
+  const row = make('div', 'btn-row');
+  const btn = make('button');
   btn.type = 'button';
-  btn.textContent = '?';
-  btn.title = c.tip;
-  btn.setAttribute('aria-label', c.tip);
+  const mark = make('span', 'tip-mark');
+  mark.textContent = '?';
+  mark.setAttribute('aria-hidden', 'true');
+  btn.append(c.tip, mark);
   btn.setAttribute('aria-expanded', 'false');
   if (c.id) btn.setAttribute('aria-controls', c.id);
   p.hidden = true;
@@ -675,7 +669,7 @@ function paintControl({ c: spec, owner, wrap, input, out, nodes }: Built, c: Ctx
     return;
   }
   if (spec.type === 'hint') {
-    // A tip's wrap is its (?) button; the words go in the paragraph beside it.
+    // A tip's wrap is its button; the words go in the paragraph under it.
     const into = nodes?.[0] ?? wrap;
     if (typeof spec.text === 'function') into.textContent = spec.text(c);
     return;
