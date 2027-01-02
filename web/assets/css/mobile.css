@@ -1455,7 +1455,13 @@
     background: transparent;
   }
   /* The hairlines at the ends of the scroll (sidebar.css) go too. */
-  :is(#sidebar, #header-panel).is-slider-focus .side-body { background: none; }
+  :is(#sidebar, #header-panel).is-slider-focus .side-body {
+    background: none;
+    /* The scroll box cuts the row's card at its edge, so it reaches over the head
+       and the foot, which are gone. The padding keeps the rows where they are. */
+    margin-block: -80px -36px;
+    padding-block: 84px 44px;
+  }
   :is(#sidebar, #header-panel).is-slider-focus .side-body :where(*):has(.is-slider-active) {
     background: transparent;
     border-color: transparent;
