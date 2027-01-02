@@ -95,7 +95,7 @@ test('a finger on a sticker takes the sticker, and its star only after a tap', a
     await app.waitForFunction(() => document.querySelector('.sticker-window.is-open')?.getAnimations().length === 0);
   };
   const touch = await fingers(app);
-  const tile = app.locator('[data-cat="flags"] .sticker-tile').nth(1);
+  const tile = app.locator('[aria-label="Flags & pins"] .sticker-tile').nth(1);
   await show();
   const from = await middle(tile);
   await touch.start([from]);

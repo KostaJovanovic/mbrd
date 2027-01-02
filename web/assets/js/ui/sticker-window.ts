@@ -1,6 +1,6 @@
 // Sticker pad: a fixed panel of shapes, dragged or tapped onto the board.
-// Favourites are app-wide (localStorage), not in the .mbrd; the last category is
-// session-only. Nothing touches `document` at import time.
+// Favourites are app-wide (localStorage), not in the .mbrd. Nothing touches
+// `document` at import time.
 
 import { readPrefJSON, writePref } from '../prefs.ts';
 import { capturePointerSafely, div, heldSideways, icon, makeEl, markClosed, readToken, releasePointerSafely } from '../util.ts';
@@ -36,9 +36,6 @@ let vp: Viewport | null = null;
 let cmds: StickerCommands | null = null;
 let win: HTMLElement | null = null;        // the window element, or null when closed
 let body: HTMLElement | null = null;       // the scrolling region inside it
-
-/** The category last placed from, so the next open lands where you left off. */
-let lastCategory = STICKER_CATEGORIES[0][0];
 
 /** `{ shape, tint }` while a tile is armed and waiting for a tap on the board. */
 let armed: { shape: string, tint: number } | null = null;
@@ -128,9 +125,10 @@ export function closeStickerWindow() {
 // --- The grid ---
 
 /** Favourites then every category, rebuilt whole on a toggle: a shape appears in
- *  two places. */
+ *  two places. Opens at the top; a toggle stays where it was scrolled to. */
 function renderBody() {
   if (!body) return;
+  const was = body.scrollTop;
   body.replaceChildren();
 
   const favs = favourites();
@@ -145,18 +143,9 @@ function renderBody() {
   }
   for (const [key, label] of STICKER_CATEGORIES) {
     const shapes = STICKERS.filter(s => s.cat === key);
-    if (!shapes.length) continue;
-    const one = group(label, shapes, false);
-    one.dataset.cat = key;
-    body.append(one);
+    if (shapes.length) body.append(group(label, shapes, false));
   }
-
-    // Back to the category this session last placed from, instantly. Measured
-    // against the first tile, not `body`: offsetTops are relative to
-    // .sticker-window, so the body's padding would leave its row clipped.
-  const at = body.querySelector<HTMLElement>(`[data-cat="${lastCategory}"] .sticker-tile`);
-  const first = body.querySelector<HTMLElement>('.sticker-tile');
-  if (at && first && at !== first) body.scrollTop = at.offsetTop - first.offsetTop;
+  body.scrollTop = was;
 }
 
 /** One category, kept apart from the next by a line. Its name is for a screen reader only. */
@@ -244,7 +233,6 @@ function arm(entry: Sticker) {
   disarm();
   if (same) return;                       // tapping the armed tile puts it down
   armed = { shape: entry.id, tint: entry.tint };
-  lastCategory = entry.cat;
     // The tile shows what is in hand; the root class loads the board's cursor.
   markArmed();
   document.documentElement.classList.add('sticker-arming');
@@ -327,10 +315,7 @@ function startTileDrag(e: PointerEvent, entry: Sticker) {
     removeEventListener('pointermove', move);
     removeEventListener('pointerup', end);
     removeEventListener('pointercancel', end);
-    if (dropped) {
-      lastCategory = entry.cat;
-      cmds!.addStickerAt(entry.id, vp!.toWorld(m.x, m.y));
-    }
+    if (dropped) cmds!.addStickerAt(entry.id, vp!.toWorld(m.x, m.y));
     // Never moved: this was a tap, and a tap arms.
     else if (!ghost && ev.type === 'pointerup') arm(entry);
   };
