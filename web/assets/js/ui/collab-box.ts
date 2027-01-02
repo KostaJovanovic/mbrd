@@ -45,7 +45,10 @@ function button(act: Act, className: string) {
 function tile(t: Tile) {
   const btn = button(t, 'cloud-tile');
   if (t.on !== undefined) btn.setAttribute('aria-pressed', String(t.on));
-  if (t.news) btn.append(Object.assign(document.createElement('b'), { textContent: t.news > 99 ? '99+' : String(t.news) }));
+  if (t.news) {
+    btn.classList.add('has-news');
+    btn.setAttribute('aria-label', `${t.label}, ${t.news} new`);
+  }
   return btn;
 }
 

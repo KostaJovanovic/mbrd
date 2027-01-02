@@ -67,9 +67,10 @@
 }
 #drawer-btn[data-face="i-delete"] svg { filter: none; }
 
-/* Somebody else put a card of this person's in here. */
+/* Somebody else put a card of this person's in here. The same mark is on the button
+   for other people and on Chat in its box, for a new message. */
 #drawer-btn { position: relative; }
-#drawer-btn.has-news::after {
+:is(#drawer-btn, #people, #collab-rows .cloud-tile).has-news::after {
   content: "!";
   position: absolute;
   top: -4px;

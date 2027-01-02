@@ -346,8 +346,8 @@ The plan is `research/multiplayer-2026-12-30.md`. The maintainer's decisions of
   nothing.
 - **Everything of it is in one pop-up, Collaborate** (`openCollaborate()`, `ui/collab-box.ts`),
   opened from the sidebar, or while people are together from **the one button at the top right**:
-  the same icon and how many are on the board, with a dot for a chat message or somebody waiting
-  (`ui/live-people.ts`).
+  the same icon and how many are on the board, with the drawer's (!) for a chat message or somebody waiting
+  (`ui/live-people.ts`). In the pop-up the (!) is on Chat.
 - **In it the people go round the title card** as circles with their letter (`ui/collab-orbit.ts`),
   each at a speed and in a direction of its own, in front of and behind each other. Over the title
   card all stand evenly spread; over a person only they stop, the others fade, and a small card has

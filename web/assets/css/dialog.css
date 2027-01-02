@@ -131,19 +131,6 @@
 #collab-rows .btn-row:has(> :nth-child(3)) .cloud-tile > .ico { width: 22px; height: 22px; stroke-width: 1.15; }
 #collab-rows .cloud-tile { position: relative; }
 #collab-rows .cloud-tile[aria-pressed="true"] { background: var(--ink); color: var(--paper-card); }
-#collab-rows .cloud-tile b {
-  position: absolute;
-  top: 8px;
-  left: calc(50% + 7px);
-  box-sizing: border-box;
-  min-width: 18px;
-  padding: 0 4px;
-  border-radius: 9px;
-  background: var(--accent);
-  color: var(--accent-fg);
-  font: 600 var(--t-tiny)/18px var(--font-body);
-  text-align: center;
-}
 @media (max-width: 480px) { #collab-rows .btn-row:has(> :nth-child(3)) .cloud-tile { font-size: var(--t-tiny); } }
 @media (hover: hover) {
   :is(#cloud-rows, #collab-rows) .cloud-tile:hover { background: var(--paper-3); transform: translateY(var(--btn-lift)) scale(var(--btn-grow)); }

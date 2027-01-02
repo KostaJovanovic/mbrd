@@ -106,18 +106,7 @@
 #people[hidden] { display: none; }
 #people .ico { width: 18px; height: 18px; transition: transform var(--dur-base) var(--ease-back); }
 #people b { color: var(--ink); font: 600 var(--t-body)/1 var(--font-body); font-variant-numeric: tabular-nums; }
-/* A message, or somebody at the door. */
-#people.has-news::after {
-  position: absolute;
-  top: -3px;
-  right: -3px;
-  width: 9px;
-  height: 9px;
-  border: 2px solid var(--paper-card);
-  border-radius: 50%;
-  background: var(--accent);
-  content: "";
-}
+/* Its (!), for a message or somebody at the door, is the drawer's (drawer.css). */
 @media (hover: hover) {
   #people:hover { background: var(--paper-2); color: var(--ink); }
   #people:hover .ico { transform: scale(var(--btn-grow)) translateY(var(--btn-lift)); }
