@@ -124,8 +124,8 @@
   }
 
   /* In the corner, and the view controls beside them, as wide as they are
-     (ui/live-people.ts). */
-  :is(#people, #live-side, dialog > #live-door) { --people-y: var(--side-y); --people-x: var(--side-r); }
+     (ui/live-people.ts). Whoever waits lies over them all. */
+  :is(#people, #live-side, dialog > #live-door) { --people-y: var(--side-y); --people-x: var(--side-r); --door-y: var(--side-y); }
   :root.has-people:not([data-board-mode="mobile"]) #corner { right: calc(var(--side-r) + var(--people-w) + 8px); }
   :root.has-people #scale-bar { margin-top: 0; }
   :root.has-people #board-path { max-width: min(46vw, 100vw - var(--side-clear-l) - var(--side-r) - var(--people-w) - 176px); }
